@@ -1,0 +1,291 @@
+package com.pdfmaster.docs.data
+
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import com.pdfmaster.core.domain.DocumentInfo
+import com.pdfmaster.core.domain.DocumentPermissions
+import com.pdfmaster.core.domain.ErrorCode
+import com.pdfmaster.core.domain.FileNames
+import com.pdfmaster.core.domain.OutputFile
+import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.SourceFile
+import com.pdfmaster.core.engine.DocumentInspector
+import com.pdfmaster.core.engine.PdfRenderSession
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** A document ready for tools: a readable, unencrypted, app-private file plus what its owner allows. */
+data class WorkingDoc(
+    val docId: String,
+    val file: File,
+    val name: String,
+    val pageCount: Int,
+    val permissions: DocumentPermissions,
+    val wasEncrypted: Boolean,
+    val encryption: String?,
+    val ownerAccess: Boolean,
+) {
+    val baseName: String get() = FileNames.baseName(name)
+    val source: SourceFile get() = SourceFile(file.path, name)
+}
+
+@Singleton
+class DocumentRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val dao: DocumentDao,
+    private val storage: Storage,
+    private val inspector: DocumentInspector,
+) {
+    private val resolver: ContentResolver get() = context.contentResolver
+    /** Passwords typed during this app session. Never written to disk. */
+    private val passwords = ConcurrentHashMap<String, String>()
+
+    val all: Flow<List<DocumentEntity>> = dao.observeAll()
+    fun recent(limit: Int): Flow<List<DocumentEntity>> = dao.observeRecent(limit)
+    suspend fun get(id: String): DocumentEntity? = dao.get(id)
+
+    private data class Meta(val name: String, val size: Long, val mime: String?)
+
+    private fun query(uri: Uri): Meta {
+        var name: String? = null
+        var size = -1L
+        runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    name = c.getString(0)
+                    if (!c.isNull(1)) size = c.getLong(1)
+                }
+            }
+        }
+        return Meta(name ?: uri.lastPathSegment ?: "Document", size, runCatching { resolver.getType(uri) }.getOrNull())
+    }
+
+    /** Registers a PDF picked by the user. The original stays where it is and is never written to. */
+    suspend fun importPdf(uri: Uri): DocumentEntity = withContext(Dispatchers.IO) {
+        val meta = query(uri)
+        val persisted = runCatching {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }.isSuccess
+        val known = dao.byUri(uri.toString())
+        val id = known?.id ?: UUID.randomUUID().toString()
+        val target = File(if (persisted) storage.work else storage.imported, "$id.pdf")
+        copy(uri, target, meta.size)
+        try {
+            requirePdf(target)
+        } catch (e: PdfMasterException) {
+            target.delete()
+            throw e
+        }
+        val pages = pageCount(target)
+        val now = System.currentTimeMillis()
+        val doc = DocumentEntity(
+            id, FileNames.withExtension(meta.name, "pdf"), PDF, if (persisted) null else target.path, uri.toString(), Origin.IMPORTED,
+            target.length(), pages, null, known?.createdAt ?: now, now, known?.favourite ?: false,
+        )
+        dao.put(listOf(doc))
+        doc
+    }
+
+    private fun requirePdf(f: File) {
+        if (f.length() == 0L) throw PdfMasterException(ErrorCode.EMPTY_FILE)
+        // The header may be preceded by a little junk according to common practice.
+        val head = ByteArray(1024)
+        val n = f.inputStream().use { it.read(head) }
+        if (n < 5 || !String(head, 0, n, Charsets.ISO_8859_1).contains("%PDF-")) throw PdfMasterException(ErrorCode.UNSUPPORTED_FORMAT)
+    }
+
+    /** Zero means unknown, for example while a document is still locked. */
+    private fun pageCount(f: File): Int = try {
+        PdfRenderSession.open(context, f).use { it.pageCount }
+    } catch (e: PdfMasterException) {
+        if (e.code == ErrorCode.PASSWORD_REQUIRED) 0 else throw e
+    }
+
+    suspend fun copy(uri: Uri, target: File, size: Long = -1) = withContext(Dispatchers.IO) {
+        target.parentFile?.mkdirs()
+        if (size > 0 && target.parentFile!!.usableSpace < size + 20_000_000) throw PdfMasterException(ErrorCode.LOW_STORAGE)
+        val part = File(target.parentFile, target.name + ".part")
+        try {
+            val input = try {
+                resolver.openInputStream(uri)
+            } catch (e: FileNotFoundException) {
+                throw PdfMasterException(ErrorCode.SOURCE_MISSING, cause = e)
+            } catch (e: SecurityException) {
+                throw PdfMasterException(ErrorCode.ACCESS_DENIED, cause = e)
+            } ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+            input.use { i ->
+                part.outputStream().use { o ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = i.read(buf)
+                        if (n < 0) break
+                        o.write(buf, 0, n)
+                    }
+                }
+            }
+            if (!part.renameTo(target)) throw PdfMasterException(ErrorCode.PROCESSING_FAILED)
+        } catch (e: IOException) {
+            throw PdfMasterException(if (target.parentFile!!.usableSpace < 1_000_000) ErrorCode.LOW_STORAGE else ErrorCode.ACCESS_DENIED, cause = e)
+        } finally {
+            part.delete()
+        }
+    }
+
+    /** The document's bytes as an app-private file, fetched again from the original location when needed. */
+    suspend fun localFile(doc: DocumentEntity): File = withContext(Dispatchers.IO) {
+        doc.path?.let { p ->
+            val f = File(p)
+            if (!f.isFile) throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+            return@withContext f
+        }
+        val cached = File(storage.work, "${doc.id}.pdf")
+        if (!cached.isFile) copy(Uri.parse(doc.uri ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)), cached, doc.bytes)
+        cached.setLastModified(System.currentTimeMillis())
+        cached
+    }
+
+    /**
+     * Opens a document for a tool. Throws PASSWORD_REQUIRED or WRONG_PASSWORD when the user has to help. Encrypted
+     * documents are decrypted into the private cache with the password the user typed.
+     */
+    suspend fun prepare(docId: String, password: String? = null): WorkingDoc = withContext(Dispatchers.IO) {
+        val doc = dao.get(docId) ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+        val file = localFile(doc)
+        val pw = password ?: passwords[docId] ?: ""
+        val encrypted = inspector.mayBeEncrypted(file)
+        val result = if (!encrypted) {
+            WorkingDoc(docId, file, doc.name, pageCount(file), DocumentPermissions.ALL, false, null, true)
+        } else {
+            val temp = storage.tempDir()
+            try {
+                val info: DocumentInfo = inspector.inspect(file, temp, pw)
+                if (!info.encrypted) {
+                    WorkingDoc(docId, file, doc.name, info.pageCount, DocumentPermissions.ALL, false, null, true)
+                } else {
+                    val open = File(storage.unlocked, "$docId-${if (info.ownerAccess) "o" else "u"}.pdf")
+                    if (!open.isFile || open.lastModified() < file.lastModified()) inspector.decrypt(file, open, temp, pw)
+                    WorkingDoc(docId, open, doc.name, info.pageCount, info.permissions, true, info.encryption, info.ownerAccess)
+                }
+            } finally {
+                temp.deleteRecursively()
+            }
+        }
+        if (password != null) passwords[docId] = password
+        dao.touch(docId, System.currentTimeMillis())
+        if (result.pageCount != doc.pages) dao.setPages(docId, result.pageCount)
+        result
+    }
+
+    suspend fun info(w: WorkingDoc): DocumentInfo = withContext(Dispatchers.IO) {
+        val doc = dao.get(w.docId) ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+        val temp = storage.tempDir()
+        try {
+            inspector.inspect(localFile(doc), temp, passwords[w.docId] ?: "")
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    suspend fun registerOutputs(outputs: List<OutputFile>, tool: String): List<DocumentEntity> {
+        val now = System.currentTimeMillis()
+        val items = outputs.map {
+            DocumentEntity(UUID.randomUUID().toString(), it.name, it.mime, it.path, null, Origin.CREATED, it.bytes, it.pages, tool, now, null)
+        }
+        dao.put(items)
+        return items
+    }
+
+    suspend fun byPath(path: String): DocumentEntity? = dao.byPath(path)
+
+    suspend fun setFavourite(id: String, value: Boolean) = dao.get(id)?.let { dao.update(it.copy(favourite = value)) }
+
+    /** Renames the library file, or only the entry when the document lives outside the app. */
+    suspend fun rename(id: String, newName: String) = withContext(Dispatchers.IO) {
+        val doc = dao.get(id) ?: return@withContext
+        val ext = doc.name.substringAfterLast('.', "pdf")
+        val wanted = FileNames.withExtension(newName, ext)
+        if (wanted == doc.name) return@withContext
+        val path = doc.path
+        if (path != null && doc.origin == Origin.CREATED) {
+            val from = File(path)
+            val to = File(from.parentFile, FileNames.unique(wanted) { File(from.parentFile, it).exists() })
+            if (!from.renameTo(to)) throw PdfMasterException(ErrorCode.PROCESSING_FAILED)
+            dao.update(doc.copy(name = to.name, path = to.path))
+        } else {
+            dao.update(doc.copy(name = wanted))
+        }
+    }
+
+    suspend fun moveToTrash(id: String) = dao.get(id)?.let { dao.update(it.copy(trashedAt = System.currentTimeMillis())) }
+    suspend fun restore(id: String) = dao.get(id)?.let { dao.update(it.copy(trashedAt = null)) }
+
+    /** Deletes app-owned copies. Originals outside the app are only removed from the list. */
+    suspend fun deleteForever(id: String) = withContext(Dispatchers.IO + NonCancellable) {
+        val doc = dao.get(id) ?: return@withContext
+        doc.path?.let { File(it).delete() }
+        File(storage.work, "$id.pdf").delete()
+        storage.unlocked.listFiles()?.filter { it.name.startsWith(id) }?.forEach { it.delete() }
+        if (doc.path == null && doc.uri != null) runCatching {
+            resolver.releasePersistableUriPermission(Uri.parse(doc.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        passwords.remove(id)
+        dao.delete(id)
+    }
+
+    suspend fun purgeTrash(before: Long) = dao.trashedBefore(before).forEach { deleteForever(it.id) }
+
+    /** Copies [source] to a place chosen by the user and verifies its length. */
+    suspend fun export(source: File, target: Uri) = withContext(Dispatchers.IO) {
+        try {
+            val out = resolver.openOutputStream(target, "wt") ?: throw PdfMasterException(ErrorCode.ACCESS_DENIED)
+            val copied = source.inputStream().use { i -> out.use { o -> i.copyTo(o, 1 shl 16) } }
+            if (copied != source.length()) throw PdfMasterException(ErrorCode.PROCESSING_FAILED)
+        } catch (e: Exception) {
+            withContext(NonCancellable) { runCatching { DocumentsContract.deleteDocument(resolver, target) } }
+            throw when (e) {
+                is PdfMasterException -> e
+                is SecurityException -> PdfMasterException(ErrorCode.ACCESS_DENIED, cause = e)
+                is IOException -> PdfMasterException(ErrorCode.ACCESS_DENIED, cause = e)
+                else -> e
+            }
+        }
+    }
+
+    /** Saves several files into a folder picked by the user. Returns how many were written. */
+    suspend fun exportAll(sources: List<Pair<File, String>>, tree: Uri, onProgress: (Int) -> Unit = {}): Int = withContext(Dispatchers.IO) {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        var n = 0
+        for ((file, mime) in sources) {
+            ensureActive()
+            val target = try {
+                DocumentsContract.createDocument(resolver, parent, mime, file.name)
+            } catch (e: Exception) {
+                throw PdfMasterException(ErrorCode.ACCESS_DENIED, cause = e)
+            } ?: throw PdfMasterException(ErrorCode.ACCESS_DENIED)
+            export(file, target)
+            onProgress(++n)
+        }
+        n
+    }
+
+    companion object {
+        const val PDF = "application/pdf"
+    }
+}
