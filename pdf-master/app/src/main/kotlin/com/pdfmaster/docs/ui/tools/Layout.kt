@@ -88,14 +88,15 @@ fun SplitLayout(modifier: Modifier = Modifier, preview: (@Composable () -> Unit)
                 )
             }
         }
+        val height = maxHeight
         when {
             preview == null -> form(Modifier.fillMaxSize())
-            maxWidth >= 700.dp || maxWidth > maxHeight * 1.25f -> Row {
+            maxWidth >= 700.dp || maxWidth > height * 1.25f -> Row {
                 Box(Modifier.weight(1.1f).fillMaxHeight().background(canvas)) { preview() }
                 form(Modifier.weight(1f).widthIn(max = 460.dp))
             }
             else -> Column {
-                Box(Modifier.fillMaxWidth().height((maxHeight * 0.42f).coerceIn(180.dp, 420.dp)).background(canvas)) { preview() }
+                Box(Modifier.fillMaxWidth().height((height * 0.42f).coerceIn(180.dp, 420.dp)).background(canvas)) { preview() }
                 form(Modifier.weight(1f))
             }
         }

@@ -236,7 +236,7 @@ private fun Finished(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
         Text("The result was moved to the trash or deleted.", Modifier.padding(top = 48.dp), style = MaterialTheme.typography.bodyLarge)
         return
     }
-    Row(Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.extra.success)
         Text(if (v.files.size == 1) "Your file is ready" else "${v.files.size} files are ready", style = MaterialTheme.typography.titleLarge)
     }

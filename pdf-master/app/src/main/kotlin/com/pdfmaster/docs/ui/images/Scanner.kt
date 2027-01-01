@@ -242,7 +242,7 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
                 Alignment.Center,
             ) { if (taking) CircularProgressIndicator(Modifier.size(28.dp)) }
             Column(
-                Modifier.clip(RoundedCornerShape(10.dp)).clickable(vm.images.isNotEmpty(), "Review pages", Role.Button, onDone).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.clip(RoundedCornerShape(10.dp)).clickable(enabled = vm.images.isNotEmpty(), onClickLabel = "Review pages", role = Role.Button, onClick = onDone).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.size(48.dp), Alignment.Center) {
                     vm.images.lastOrNull()?.let { EditedImage(it, Modifier.fillMaxSize(), 320) }

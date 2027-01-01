@@ -3,7 +3,9 @@ plugins {
 }
 android {
     namespace = "com.pdfmaster.core.engine"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

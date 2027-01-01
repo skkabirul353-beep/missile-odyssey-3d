@@ -21,7 +21,9 @@ val testInterstitial = "ca-app-pub-3940256099942544/1033173712"
 
 android {
     namespace = "com.pdfmaster.docs"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.pdfmaster.docs"

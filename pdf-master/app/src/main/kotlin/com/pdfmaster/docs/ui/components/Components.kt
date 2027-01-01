@@ -254,7 +254,7 @@ fun ChoiceChip(text: String, selected: Boolean, enabled: Boolean = true, icon: I
         shape = RoundedCornerShape(12.dp),
         color = if (selected) colors.primary else colors.surfaceContainerHigh,
         contentColor = if (selected) colors.onPrimary else colors.onSurface,
-        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).selectable(selected, enabled, Role.RadioButton, onClick),
+        modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
@@ -269,7 +269,7 @@ fun ChoiceChip(text: String, selected: Boolean, enabled: Boolean = true, icon: I
 @Composable
 fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, description: String? = null, enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Space.touch).clip(RoundedCornerShape(10.dp)).toggleable(checked, enabled, Role.Switch, onChange),
+        Modifier.fillMaxWidth().heightIn(min = Space.touch).clip(RoundedCornerShape(10.dp)).toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = Space.m)) {
