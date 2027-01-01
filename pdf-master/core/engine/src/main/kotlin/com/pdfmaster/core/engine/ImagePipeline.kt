@@ -250,7 +250,7 @@ object ImagePipeline {
         }
     }
 
-    private fun lum(c: Int) = (Color.red(c) * 77 + Color.green(c) * 150 + Color.blue(c) * 29) shr 8
+    private fun lum(c: Int) = ((c shr 16 and 0xFF) * 77 + (c shr 8 and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
 
     fun detectDocument(file: File): Quad? = decode(file, 320)?.let { b ->
         val px = IntArray(b.width * b.height)

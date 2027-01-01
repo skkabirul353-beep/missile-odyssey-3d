@@ -25,7 +25,7 @@ The app builds, installs and runs on an Android 14 emulator. **No feature was us
 | G. Split | VERIFIED | VERIFIED | Works | splitsCompressesAndStamps; engine: splitProducesIndependentFiles | — |
 | H. Compress | VERIFIED | VERIFIED | Works | compressesPictures; engine: compressionShrinksPicturesOnly, compressionIsHonestWhenNothingCanBeSaved | Only pictures shrink |
 | I. PDF to images | VERIFIED | VERIFIED | Works | savesPagesAsPictures; engine: pdfToImages | — |
-| J. Scanner | TESTED | VERIFIED | Page detection works; camera never used with real paper | everyToolOpens (opens only); engine: scannerFindsPaper | Camera needs a real device |
+| J. Scanner | TESTED | VERIFIED | Page detection works; one photo with a simulated camera became a PDF; never used with real paper | scansWithTheCamera; engine: scannerFindsPaper | Camera needs a real device |
 | K. English OCR, text extraction | VERIFIED | VERIFIED | Works | readsEnglishFromAScan, makesAScanSearchable; engine: ocrReadsEnglish, searchablePdf | Receipts and poor print are read with errors; no handwriting |
 | K. Optional OCR languages from a file | IMPLEMENTED | VERIFIED | Engine works | informationScreensHaveContent (list only); engine: languagePacksAreChecked, invisibleTextWorksInEveryScript | The user must obtain the file |
 | K. OCR languages through Google Play | NOT STARTED | NOT STARTED | None | None | Planned |

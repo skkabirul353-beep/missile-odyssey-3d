@@ -98,8 +98,10 @@ abstract class AppTestBase {
         ui.waitUntilAtLeastOneExists(hasText("Tools"), 120_000)
         ui.onAllNodes(hasText("Tools") and hasClickAction()).onFirst().performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("tools"), 60_000)
-        ui.onNodeWithTag("tools").performScrollToNode(hasText(t.title))
-        ui.onAllNodes(hasText(t.title)).onLast().performClick()
+        // Some sections have the same name as the tool in them, so the match must be something to tap.
+        val row = hasText(t.title) and hasClickAction()
+        ui.onNodeWithTag("tools").performScrollToNode(row)
+        ui.onAllNodes(row).onFirst().performClick()
     }
 
     /** Goes back as often as needed. Each step waits until the previous one has settled. */

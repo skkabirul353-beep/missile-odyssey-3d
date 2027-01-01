@@ -3,6 +3,7 @@ package com.pdfmaster.docs
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -31,6 +32,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -60,7 +62,7 @@ class AppTest : AppTestBase() {
                 tap(doc.name)
                 val edit = if (t == Tool.ANNOTATE) "editor" else "export"
                 ui.waitUntil("${t.title} to open", 90_000) { ui.onAllNodesWithTag(edit).fetchSemanticsNodes().isNotEmpty() }
-            } else wait(t.title)
+            } else wait(if (t == Tool.SCAN) "No pages" else t.title)
             backToTools()
         }
     }
@@ -303,6 +305,24 @@ class AppTest : AppTestBase() {
             assertEquals(1, v.pageCount)
             assertEquals(Region.current.paper.widthPt, v.pageSizes[0].width, 1f)
         }
+    }
+
+    /**
+     * Uses the device's camera. On an emulator that is a simulated picture, so the paper detection is not checked here.
+     * One photo only: a software emulator drops camera messages under load, and a second photo then never arrives.
+     */
+    @Test fun scansWithTheCamera() {
+        assumeTrue("This device has no camera", app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+        launch()
+        openTool(Tool.SCAN)
+        wait("No pages")
+        icon("Take photo")
+        wait("Done (1)", 400)
+        tap("Done (1)")
+        export()
+        val f = result().single()
+        assertEquals(1, pages(f).size)
+        assertTrue("the page must hold a picture", f.length() > 5_000)
     }
 
     @Test fun aCanceledJobLeavesNothing() {

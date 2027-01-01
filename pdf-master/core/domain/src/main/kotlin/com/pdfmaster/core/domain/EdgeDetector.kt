@@ -16,6 +16,7 @@ import kotlin.math.sin
  */
 object EdgeDetector {
     private const val ANGLES = 180
+    private const val MAX_LINES = 60
 
     fun detect(gray: IntArray, w: Int, h: Int): Quad? {
         require(gray.size >= w * h)
@@ -111,13 +112,21 @@ object EdgeDetector {
         }
         val out = ArrayList<Line>()
         val minVotes = min(w, h) / 9
-        repeat(60) {
-            var bi = 0
-            for (i in votes.indices) if (votes[i] > votes[bi]) bi = i
-            if (votes[bi] < minVotes) return out
+        // Strongest cells first, equal ones in table order. Sorting once is much cheaper than searching the table for each line.
+        var count = 0
+        for (v in votes) if (v >= minVotes) count++
+        val order = LongArray(count)
+        var n = 0
+        for (i in votes.indices) if (votes[i] >= minVotes) order[n++] = ((Int.MAX_VALUE - votes[i]).toLong() shl 32) or i.toLong()
+        order.sort()
+        for (key in order) {
+            val bi = key.toInt()
+            // Cells next to a line that was already taken are cleared below.
+            if (votes[bi] == 0) continue
             val t = bi / rhos
             val r = bi % rhos
             out += Line((r - diag).toDouble(), t * PI / ANGLES)
+            if (out.size == MAX_LINES) break
             for (dt in -4..4) for (dr in -6..6) {
                 var tt = t + dt
                 var rr = r + dr

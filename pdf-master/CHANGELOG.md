@@ -9,7 +9,9 @@
 * Fixed: an empty folder stayed behind after deleting or canceling picture exports.
 * Added: privacy policy and license texts inside the app.
 * Added: US Letter and inches by region.
-* Added: 22 tests that operate the real screens.
+* Fixed: the scanner was slow on slow devices.
+* Changed: the scanner restarts a camera that does not answer for 30 seconds (not confirmed by a test yet).
+* Added: 23 tests that operate the real screens.
 * The package claims English only, instead of the languages of its libraries.
 
 ### Changed: international product direction (1 January 2027)

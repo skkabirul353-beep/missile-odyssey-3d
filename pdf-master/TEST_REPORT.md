@@ -11,10 +11,14 @@ hardware acceleration. The app is therefore not declared complete.
 |---|---|---|---|
 | Unit tests (`core/domain`) | 48 | 48 | 0 |
 | Engine on Android: PDFium, PDFBox, Tesseract (`core/engine`) | 37 | 37 | 0 |
-| The app's real screens (`app`, `AppTest`) | 22 | 22 | 0 |
+| The app's real screens (`app`, `AppTest`) | 23 | 23 | 0 |
 | Android lint | – | No errors | 30 hints of low priority |
 
-All 22 interface tests passed in one complete final run. Tests that failed earlier are listed under "Problems found and fixed".
+22 interface tests passed in one complete run. After that the scanner changed and a camera test was added. Passed again
+on the final build so far: all unit and engine tests, scansWithTheCamera and readsEnglishFromAScan. **Still running:**
+picturesBecomeAPdf, makesAScanSearchable, laysOutIdCards and everyToolOpens, which use the changed parts and passed before the last
+change. The other 17 were not repeated, because nothing they use changed. Tests that failed earlier are listed under "Problems
+found and fixed".
 
 ## Builds
 
@@ -52,6 +56,7 @@ photo pickers are answered by the test.
 | putsSeveralPagesOnOneSheet | 12 pages become 2 sheets of 6 |
 | mergesPickedDocuments | Two picked files become one with 6 pages |
 | splitsCompressesAndStamps | Split, page numbers, watermark, header, booklet |
+| scansWithTheCamera | Live camera, shutter, one photo, a PDF with that page. The emulator's camera shows a simulated scene, not paper |
 | compressesPictures | The result is really smaller |
 | picturesBecomeAPdf | Two pictures become two pages |
 | laysOutIdCards | A sheet in the paper size of the region |
@@ -78,18 +83,22 @@ photo pickers are answered by the test.
 | Empty folder left after deleting or canceling picture exports | Later exports got names like "report (2)" | Fixed |
 | The titles on the Home screen were black on dark blue in dark mode | Unreadable | Fixed |
 | The package claimed about 80 languages from libraries | Wrong language list in the store | Fixed: English only |
+| The live paper search kept the processor busy and slowed down a photo that was just taken | Scanner very slow on slow devices | Fixed: faster search with the same results on 300 pictures; pauses while a photo is processed |
+| If the camera stopped answering, the shutter waited forever | Scanner stuck | Changed: after 30 seconds a message should appear and the camera restart. **Not confirmed by a test yet** |
+| The shutter button had no name for screen readers | Not usable with TalkBack | Fixed |
+| `everyToolOpens` tapped a heading with the same name and did not really open the scanner | The scanner counted as tested although it was not | Test corrected, passed |
 | Five tests had wrong expectations or timing | Failed although the app was right | Tests corrected, passed |
 
 ## Screens checked by eye
 
 The running app drew its own screens into image files (`ScreenPictures`), because the emulator has no usable display: Home, Settings,
 Files, Tools, pages per sheet, result, page organizer, editor, compression, watermark, booklet and protection in light mode, and
-the first group again in dark mode and in tablet size.
+the first group again in dark mode and in tablet size, there including the organizer and the editor.
 
 ## Not tested
 
 * Any real phone or tablet; Android versions other than 14
-* The camera with real paper
+* The camera with real paper, and several photos in a row: the slow emulator loses camera messages after the first photo
 * Real or test ads and the consent form
 * Pinch zoom, dragging pages and signatures by hand
 * TalkBack and large text

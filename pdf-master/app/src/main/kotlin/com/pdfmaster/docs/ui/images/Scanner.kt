@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Size
 import android.view.Surface
@@ -67,6 +68,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -85,6 +88,7 @@ import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.TonalButton
 import com.pdfmaster.docs.ui.theme.Space
 import java.util.concurrent.Executors
+import kotlinx.coroutines.delay
 import kotlin.math.min
 
 @Composable
@@ -144,8 +148,9 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
     var torch by remember { mutableStateOf(false) }
     var taking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var restarts by remember { mutableStateOf(0) }
 
-    LaunchedEffect(owner) {
+    LaunchedEffect(owner, restarts) {
         try {
             val provider = ProcessCameraProvider.awaitInstance(context)
             val preview = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()).build()
@@ -155,15 +160,18 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
                     ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy(AspectRatio.RATIO_4_3, AspectRatioStrategy.FALLBACK_RULE_AUTO))
                         .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build(),
                 ).build()
-            var last = 0L
+            var next = 0L
             analysis.setAnalyzer(worker) { img ->
                 img.use {
-                    val now = System.currentTimeMillis()
-                    if (now - last < 250) return@use
-                    last = now
+                    val start = SystemClock.elapsedRealtime()
+                    // A photo that is being taken or straightened needs the processor more than the live outline does.
+                    if (start < next || taking || vm.loading > 0) return@use
                     val (q, r) = analyse(it)
                     quad = q
                     ratio = r
+                    // Slow phones get longer breaks, so that the search never occupies the processor all the time.
+                    val end = SystemClock.elapsedRealtime()
+                    next = end + maxOf(200L, 2 * (end - start))
                 }
             }
             provider.unbindAll()
@@ -182,6 +190,15 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
             runCatching { ProcessCameraProvider.getInstance(context).let { f -> if (f.isDone) f.get().unbindAll() } }
             worker.shutdown()
         }
+    }
+
+    // A camera that stopped answering would leave the shutter waiting forever. Closing it ends the photo with an
+    // error, which shows the message, and then the camera starts again.
+    LaunchedEffect(taking) {
+        if (!taking) return@LaunchedEffect
+        delay(CAMERA_TIMEOUT_MS)
+        runCatching { ProcessCameraProvider.awaitInstance(context).unbindAll() }
+        restarts++
     }
 
     fun shoot() {
@@ -238,7 +255,8 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
             ActionIcon(Icons.Rounded.PhotoLibrary, "Add photos", photos, tint = Color.White)
             Box(
                 Modifier.size(76.dp).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape).background(if (failed) Color.Gray else Color.White)
-                    .clickable(!taking && !failed, "Take photo", Role.Button) { shoot() },
+                    .clickable(!taking && !failed, "Take photo", Role.Button) { shoot() }
+                    .semantics { contentDescription = "Take photo" },
                 Alignment.Center,
             ) { if (taking) CircularProgressIndicator(Modifier.size(28.dp)) }
             Column(
@@ -253,6 +271,8 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
         }
     }
 }
+
+private const val CAMERA_TIMEOUT_MS = 30_000L
 
 /** Looks for paper in a small greyscale copy of a camera frame. Also returns the upright width/height ratio. */
 private fun analyse(img: ImageProxy): Pair<Quad?, Float> {
