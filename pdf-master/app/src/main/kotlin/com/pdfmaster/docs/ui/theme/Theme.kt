@@ -2,6 +2,7 @@ package com.pdfmaster.docs.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -108,7 +109,9 @@ fun PdfMasterTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable (
             colorScheme = if (dark) DarkScheme else LightScheme,
             typography = Type,
             shapes = Shapes(small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp), large = RoundedCornerShape(20.dp), extraLarge = RoundedCornerShape(28.dp)),
-            content = content,
-        )
+        ) {
+            // Text outside of a Surface would otherwise be black, also on the dark background.
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content)
+        }
     }
 }

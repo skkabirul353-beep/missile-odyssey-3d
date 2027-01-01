@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### App builds and runs (1 January 2027)
+
+* The app compiles; debug APK, release APK and release bundle are built.
+* Fixed: crash when scrolling the Tools screen.
+* Fixed: an empty folder stayed behind after deleting or canceling picture exports.
+* Added: privacy policy and license texts inside the app.
+* Added: US Letter and inches by region.
+* Added: 22 tests that operate the real screens.
+* The package claims English only, instead of the languages of its libraries.
+
 ### Changed: international product direction (1 January 2027)
 
 * English is the primary OCR language and the only one inside the app. Other languages are optional packs.
@@ -19,4 +29,4 @@
 ### Added
 
 * PDF engine, layout logic, OCR and their tests.
-* App screens, written but not compiling yet and paused.
+* App screens for all tools.

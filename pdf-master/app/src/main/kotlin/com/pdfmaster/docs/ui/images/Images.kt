@@ -448,7 +448,7 @@ fun ImagesScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                     ColorRow(s.background, { c -> vm.set { it.copy(background = c) } })
                 }
                 FoldSection("Quality and compression") {
-                    SliderRow("Picture quality", s.quality.toFloat(), 20f..100f, { q -> vm.set { it.copy(quality = q.roundToInt(), keepOriginalJpeg = q.roundToInt() >= 85) } }, { "${it.roundToInt()} %" })
+                    SliderRow("Picture quality", s.quality.toFloat(), 20f..100f, { q -> vm.set { it.copy(quality = q.roundToInt(), keepOriginalJpeg = q.roundToInt() >= 85) } }, { "${it.roundToInt()}%" })
                     val sides = listOf(0, 3000, 2000, 1400, 1000)
                     ChoiceRow(sides, s.maxSide, { if (it == 0) "Full resolution" else "$it px" }, { v -> vm.set { it.copy(maxSide = v) } })
                     if (s.keepOriginalJpeg) Text("JPG photos you didn’t edit are embedded without any loss of quality. Location and camera data are removed.", style = MaterialTheme.typography.bodySmall)
@@ -485,7 +485,7 @@ fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
             change(if (CardPlanner.fits(n)) n else CardPlanner.capacity(n).let { (r, c) -> n.copy(rows = r.coerceIn(1, maxOf(1, s.rows)), columns = c.coerceIn(1, maxOf(1, s.columns))) })
         }
         AppScaffold(vm.tool.title, nav::back, bottomBar = {
-            ExportBar(error ?: "${plan.sumOf { it.placements.size }} on ${plan.size} ${if (plan.size == 1) "sheet" else "sheets"}. Print at 100 %.", "Create PDF", {
+            ExportBar(error ?: "${plan.sumOf { it.placements.size }} on ${plan.size} ${if (plan.size == 1) "sheet" else "sheets"}. Print at 100%.", "Create PDF", {
                 tool.remember("cards", CardSheetSettings.serializer(), s)
                 vm.export(JobSpec.Cards(vm.images, s, vm.name), nav::job)
             }, plan.isNotEmpty() && vm.loading == 0 && vm.name.isNotBlank(), vm.busy)

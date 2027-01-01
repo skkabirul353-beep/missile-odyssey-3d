@@ -139,11 +139,11 @@ fun ImageEditor(item: ImageItem, onDone: (ImageEdits) -> Unit, onCancel: () -> U
                 Tab.ADJUST -> Group("Colors") {
                     ChoiceRow(ImageFilter.entries, e.filter, { it.label }, { e = e.copy(filter = it) })
                     SliderRow("Brightness", e.brightness, -0.5f..0.5f, { e = e.copy(brightness = (it * 50).roundToInt() / 50f) }, { "${(it * 200).roundToInt()}" })
-                    SliderRow("Contrast", e.contrast, 0.5f..2f, { e = e.copy(contrast = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()} %" })
-                    SliderRow("Color strength", e.saturation, 0f..2f, { e = e.copy(saturation = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()} %" })
+                    SliderRow("Contrast", e.contrast, 0.5f..2f, { e = e.copy(contrast = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()}%" })
+                    SliderRow("Color strength", e.saturation, 0f..2f, { e = e.copy(saturation = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()}%" })
                 }
                 Tab.SIZE -> Group("Resize") {
-                    SliderRow("Pixels", e.scale, 0.1f..1f, { e = e.copy(scale = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()} %" })
+                    SliderRow("Pixels", e.scale, 0.1f..1f, { e = e.copy(scale = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()}%" })
                     Text("Fewer pixels make a smaller file. The size on the page doesn’t change, and the picture keeps its proportions.", style = MaterialTheme.typography.bodySmall)
                 }
             }

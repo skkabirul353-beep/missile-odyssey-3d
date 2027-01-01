@@ -156,7 +156,7 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
     Page("Settings", null) {
         item {
             Group("Appearance") {
-                ChoiceRow(ThemeMode.entries, theme, { when (it) { ThemeMode.SYSTEM -> "Like the device"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" } }, vm::setTheme)
+                ChoiceRow(ThemeMode.entries, theme, { when (it) { ThemeMode.SYSTEM -> "System default"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" } }, vm::setTheme)
             }
         }
         item { Link(Icons.Rounded.Language, "Text recognition languages", vm.installed.joinToString { OcrLanguages.displayName(it) }.ifEmpty { "Loading…" }) { nav.open(LanguagesRoute) } }
@@ -172,7 +172,7 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
                 Text("PDF Master ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                     Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Your documents are processed on this device and are never uploaded. Every tool is free, without an account." + if (ads.enabled) " The app is paid for by advertisements." else "", style = MaterialTheme.typography.bodyMedium)
+                    Text("Your documents are processed on this device and are never uploaded. Every tool is free, without an account." + if (ads.enabled) " The app is supported by ads." else "", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

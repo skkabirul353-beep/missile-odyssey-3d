@@ -6,33 +6,35 @@ Date: 1 January 2027.
 
 | Part | State |
 |---|---|
-| Layout logic (`core/domain`) | Done. All 45 unit tests passed |
-| Engine (`core/engine`) | Done for all planned tools. All 37 tests passed on an Android 14 emulator |
-| App (`app`) | Written, **does not compile**, paused |
-| International direction and English OCR research | Done |
-| APK, AAB, signing | Not built |
+| Layout logic (`core/domain`) | Done. 48 unit tests passed |
+| Engine (`core/engine`) | Done for all planned tools. 37 tests passed on an Android 14 emulator |
+| App (`app`) | Compiles, installs and runs. 22 tests of the real screens passed on the same emulator |
+| Debug APK | Built, 75 MB |
+| Release APK and AAB | Built, **unsigned** |
+| Real phone | **Not tested.** Until then the app does not count as complete |
 
-## App module
+Details per feature: `FEATURE_MATRIX.md`. Test details: `TEST_REPORT.md`.
 
-About 7000 lines of screens cover every tool. The first compilation stopped with errors at five places:
+## Done in this step
 
-* `ui/components/Components.kt:257` and `:272`, `ui/images/Scanner.kt:245`: wrong argument form
-* `ui/job/Job.kt:239`: arguments need names
-* `ui/tools/Layout.kt:98`: `maxHeight` needs its receiver
+* Fixed all compile errors and the SDK and manifest mismatches. No feature was removed.
+* Fixed a crash on the Tools screen and a folder left behind by picture exports.
+* Added the privacy policy and all license texts to the app.
+* Added US Letter and inches for regions that use them.
+* Checked PDFium, PDFBox for Android and Tesseract inside the installed app. PDFBox 3 cannot run on Android.
+* Wrote the remaining documents.
 
-More errors can appear once these are fixed. Missing as well: the privacy policy and license texts inside the app.
+## Next steps
 
-## Next steps, after the go-ahead
-
-1. Make the app compile; move visible text to string resources.
-2. Add inches for custom page sizes, next to millimetres.
-3. Optional OCR languages through Google Play asset packs.
-4. Interface, integration and accessibility tests; screenshots on phone and tablet, light and dark.
-5. Release build, signing, and the remaining documents: test report, performance report, security and privacy report,
-   license audit, build and release guide.
+1. Try the debug APK on a real phone: camera, pinch zoom, dragging, signature, speed.
+2. Check test ads and the consent form on a device with Google Play services.
+3. Accessibility with TalkBack and large text; layout on a real tablet.
+4. Move visible text to string resources, as a base for translations.
+5. Optional OCR languages through Google Play asset packs.
+6. Sign the release with the owner's key and use the internal test track.
 
 ## Needed from the owner before release
 
 * Confirmation of the application ID `com.pdfmaster.docs`. It can never be changed after the first upload.
-* AdMob IDs, the address of the privacy policy, a support contact and an upload key.
-* Ideally a repository of its own, and a test on a real phone.
+* AdMob IDs, a web address for the privacy policy, a support contact and an upload key.
+* Ideally a repository of its own.

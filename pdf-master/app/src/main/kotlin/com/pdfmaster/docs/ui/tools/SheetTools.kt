@@ -184,7 +184,7 @@ fun BookletScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) 
             PaperPicker(s.paper, { p -> form.update { it.copy(paper = p) } })
             ChoiceRow(listOf(Orientation.LANDSCAPE, Orientation.PORTRAIT), s.orientation, { if (it == Orientation.LANDSCAPE) "Book, folded left to right" else "Notepad, folded at the top" }, { o -> form.update { it.copy(orientation = o) } })
             if (s.orientation == Orientation.LANDSCAPE) {
-                ChoiceRow(BookletBinding.entries, s.binding, { if (it == BookletBinding.LEFT) "Opens like an English book" else "Opens from right to left" }, { b -> form.update { it.copy(binding = b) } })
+                ChoiceRow(BookletBinding.entries, s.binding, { if (it == BookletBinding.LEFT) "Opens left to right" else "Opens right to left" }, { b -> form.update { it.copy(binding = b) } })
             }
         }
         Group("Margins") {
@@ -198,7 +198,7 @@ fun BookletScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) 
         }
         Group("How to print") {
             Text(
-                "1. Print on both sides at 100 % (“actual size”).\n" +
+                "1. Print on both sides at 100% (“actual size”).\n" +
                     "2. Choose “flip on ${if (s.orientation == Orientation.LANDSCAPE) "short" else "long"} edge”.\n" +
                     "3. Stack the sheets, fold them in the middle and staple the fold.\n\n" +
                     "No two-sided printer? Print the odd pages, put the stack back in, then print the even pages. Try one sheet first.",

@@ -4,10 +4,9 @@ Date: 1 January 2027.
 
 ## State of the app
 
-* **The app cannot be built or used yet.** The engine works and is tested. The screens are written but do not compile, and
-  nobody has used or tested them.
-* There is no APK or AAB, no signing and no store material.
-* Tests ran on one Android 14 emulator without Google Play services. No physical phone was used.
+* The app was never used on a real phone. All device tests ran on one Android 14 emulator without Google Play services.
+* The camera, pinch zoom, dragging, handwritten signatures, ads and the consent form have not been tried by hand.
+* The release files are unsigned. There is no store material.
 
 ## Text recognition
 
@@ -33,5 +32,6 @@ Date: 1 January 2027.
 ## International use
 
 * The interface exists in English only, and its text is not in string resources yet.
-* Custom page sizes are entered in millimetres. Inches are not offered yet, which matters for the US and Canada.
+* The unit for custom sizes follows the region of the phone: inches in the US, millimeters elsewhere. It cannot be switched in
+  the settings.
 * Accessibility has been designed in but not tested with TalkBack or large text.

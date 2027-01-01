@@ -208,7 +208,7 @@ private fun Quick(text: String, icon: ImageVector, bg: Color, fg: Color, modifie
 
 @Composable
 private fun ToolTile(t: Tool, onClick: () -> Unit) = Panel(Modifier.testTag("tool_${t.name}"), onClick) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 104.dp).padding(Space.m), Arrangement.SpaceBetween) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 114.dp).padding(Space.m), Arrangement.SpaceBetween) {
         ToolBadge(t.icon, t.tint(), 40.dp)
         Spacer(Modifier.height(Space.s))
         Text(t.title, style = MaterialTheme.typography.labelLarge, maxLines = 2)

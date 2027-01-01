@@ -167,7 +167,7 @@ fun CompressPanel(s: CompressionSettings, onChange: (CompressionSettings) -> Uni
         )
         if (custom) {
             SliderRow("Picture resolution", s.dpi.toFloat(), 50f..300f, { onChange(s.copy(dpi = (it / 10).roundToInt() * 10)) }, { "${it.roundToInt()} dpi" })
-            SliderRow("Picture quality", s.quality.toFloat(), 20f..95f, { onChange(s.copy(quality = it.roundToInt())) }, { "${it.roundToInt()} %" })
+            SliderRow("Picture quality", s.quality.toFloat(), 20f..95f, { onChange(s.copy(quality = it.roundToInt())) }, { "${it.roundToInt()}%" })
         }
     }
     Notice("Only pictures are compressed. Text, drawings and page sizes stay exactly as they are, so a document without large pictures may hardly get smaller.")
@@ -201,7 +201,7 @@ fun CompressScreen(vm: ToolViewModel) = DocGate(vm, { it.modify }) { doc, sizes 
                 SizeFact("Now", Sizes.format(original), Modifier.weight(1f))
                 val e = estimate
                 SizeFact("Estimated", if (estimating) "Calculating…" else if (e == null) "Unknown" else "≈ ${Sizes.format(e)}", Modifier.weight(1f))
-                SizeFact("Saving", if (estimating || e == null) "–" else "≈ ${Sizes.reductionPercent(original, e).coerceAtLeast(0)} %", Modifier.weight(1f))
+                SizeFact("Saving", if (estimating || e == null) "–" else "≈ ${Sizes.reductionPercent(original, e).coerceAtLeast(0)}%", Modifier.weight(1f))
             }
             if (!estimating && estimate != null && estimate!! > original * 95 / 100) Text("This document is already compact. Further reduction will be limited.", style = MaterialTheme.typography.bodySmall)
         }
@@ -229,7 +229,7 @@ fun ToImagesPanel(s: ToImagesSettings, onChange: (ToImagesSettings) -> Unit) {
         val dpis = listOf(72, 150, 200, 300)
         ChoiceRow(dpis, s.dpi.takeIf { it in dpis }, { "$it dpi" }, { onChange(s.copy(dpi = it)) })
         SliderRow("Resolution", s.dpi.toFloat(), 50f..600f, { onChange(s.copy(dpi = (it / 10).roundToInt() * 10)) }, { "${it.roundToInt()} dpi" })
-        if (s.format != ImageFormat.PNG) SliderRow("Quality", s.quality.toFloat(), 30f..100f, { onChange(s.copy(quality = it.roundToInt())) }, { "${it.roundToInt()} %" })
+        if (s.format != ImageFormat.PNG) SliderRow("Quality", s.quality.toFloat(), 30f..100f, { onChange(s.copy(quality = it.roundToInt())) }, { "${it.roundToInt()}%" })
         ToggleRow("Pack into one ZIP file", s.zip, { onChange(s.copy(zip = it)) }, "Otherwise each page is saved as its own picture.")
     }
 }

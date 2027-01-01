@@ -29,6 +29,7 @@ import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -176,6 +177,8 @@ class AppTest : AppTestBase() {
         val files = result()
         assertEquals(5, files.size)
         for (f in files) assertTrue("$f", BitmapFactory.decodeFile(f.path) != null)
+        runBlocking { parts.documents.all.first().forEach { parts.documents.deleteForever(it.id) } }
+        assertFalse("an empty folder stays behind", files[0].parentFile!!.exists())
     }
 
     @Test fun protectsAndUnlocks() {
@@ -304,6 +307,7 @@ class AppTest : AppTestBase() {
 
     @Test fun aCanceledJobLeavesNothing() {
         val doc = seed("scan.pdf")
+        val before = parts.storage.library.list().orEmpty().toList()
         launch()
         openTool(Tool.SEARCHABLE, doc)
         export()
@@ -312,7 +316,7 @@ class AppTest : AppTestBase() {
         Thread.sleep(5_000)
         val all = runBlocking { parts.documents.all.first() }
         assertEquals("only the imported file may exist", listOf(doc.id), all.map { it.id })
-        assertTrue(parts.storage.library.listFiles().orEmpty().isEmpty())
+        assertEquals(before, parts.storage.library.list().orEmpty().toList())
     }
 
     @Test fun managesFiles() {

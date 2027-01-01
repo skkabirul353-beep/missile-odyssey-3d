@@ -256,7 +256,7 @@ private fun Finished(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.s)) {
             SizeFact("Before", Sizes.format(r.originalBytes), Modifier.weight(1f))
             SizeFact("After", Sizes.format(now), Modifier.weight(1f))
-            SizeFact("Saved", "${((r.originalBytes - now) * 100 / r.originalBytes).coerceAtLeast(0)} %", Modifier.weight(1f))
+            SizeFact("Saved", "${((r.originalBytes - now) * 100 / r.originalBytes).coerceAtLeast(0)}%", Modifier.weight(1f))
         }
     }
     r.notes.forEach { Notice(it) }

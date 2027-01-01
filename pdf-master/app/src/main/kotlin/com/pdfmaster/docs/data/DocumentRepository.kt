@@ -254,7 +254,12 @@ class DocumentRepository @Inject constructor(
     /** Deletes app-owned copies. Originals outside the app are only removed from the list. */
     suspend fun deleteForever(id: String) = withContext(Dispatchers.IO + NonCancellable) {
         val doc = dao.get(id) ?: return@withContext
-        doc.path?.let { File(it).delete() }
+        doc.path?.let { path ->
+            val file = File(path)
+            file.delete()
+            // Results of one job can share a folder. It goes with its last file; a folder that is not empty stays.
+            file.parentFile?.takeIf { it.parentFile == storage.library }?.delete()
+        }
         File(storage.work, "$id.pdf").delete()
         storage.unlocked.listFiles()?.filter { it.name.startsWith(id) }?.forEach { it.delete() }
         if (doc.path == null && doc.uri != null) runCatching {

@@ -119,9 +119,9 @@ fun WatermarkPanel(s: WatermarkSettings, onChange: (WatermarkSettings) -> Unit, 
             ColorRow(s.color, { onChange(s.copy(color = it)) })
         } else {
             TonalButton("Choose another picture", { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, icon = Icons.Rounded.Image)
-            SliderRow("Width", s.imageScale, 0.05f..1f, { onChange(s.copy(imageScale = it)) }, { "${(it * 100).roundToInt()} % of the page" })
+            SliderRow("Width", s.imageScale, 0.05f..1f, { onChange(s.copy(imageScale = it)) }, { "${(it * 100).roundToInt()}% of the page" })
         }
-        SliderRow("Opacity", s.opacity, 0.05f..1f, { onChange(s.copy(opacity = it)) }, { "${(it * 100).roundToInt()} %" })
+        SliderRow("Opacity", s.opacity, 0.05f..1f, { onChange(s.copy(opacity = it)) }, { "${(it * 100).roundToInt()}%" })
         SliderRow("Rotation", ((s.rotation + 180) % 360) - 180, -180f..180f, { v -> onChange(s.copy(rotation = ((v / 5).roundToInt() * 5 + 360) % 360f)) }, { "${it.roundToInt()}°" })
         AnchorPicker(s.anchor, { onChange(s.copy(anchor = it)) })
         ToggleRow("Place behind the page content", s.behindContent, { onChange(s.copy(behindContent = it)) }, "Scans and pages with a filled background would hide it.")

@@ -520,7 +520,7 @@ private fun StylePanel(vm: AnnotateViewModel) = Column(Modifier.padding(horizont
     val s = vm.styleOf(vm.pen)
     ColorRow(s.color, { vm.setStyle(vm.pen, s.copy(color = it)) })
     if (vm.pen == Pen.INK || vm.pen.shape != null) SliderRow("Thickness", s.width, 0.5f..24f, { vm.setStyle(vm.pen, s.copy(width = (it * 2).roundToInt() / 2f)) }, { "$it pt" })
-    SliderRow("Opacity", alphaOf(s.color), 0.1f..1f, { vm.setStyle(vm.pen, s.copy(color = withAlpha(s.color, it))) }, { "${(it * 100).roundToInt()} %" })
+    SliderRow("Opacity", alphaOf(s.color), 0.1f..1f, { vm.setStyle(vm.pen, s.copy(color = withAlpha(s.color, it))) }, { "${(it * 100).roundToInt()}%" })
 }
 
 @Composable
@@ -554,18 +554,18 @@ private fun SelectionPanel(vm: AnnotateViewModel, e: OverlayElement, open: Boole
         is InkElement -> {
             ColorRow(e.color, { vm.replace(e.copy(color = it)) })
             SliderRow("Thickness", e.strokeWidth, 0.5f..24f, { vm.replace(e.copy(strokeWidth = (it * 2).roundToInt() / 2f)) }, { "$it pt" })
-            SliderRow("Opacity", alphaOf(e.color), 0.1f..1f, { vm.replace(e.copy(color = withAlpha(e.color, it))) }, { "${(it * 100).roundToInt()} %" })
+            SliderRow("Opacity", alphaOf(e.color), 0.1f..1f, { vm.replace(e.copy(color = withAlpha(e.color, it))) }, { "${(it * 100).roundToInt()}%" })
         }
         is ShapeElement -> {
             ColorRow(e.color, { vm.replace(e.copy(color = it)) })
             SliderRow("Thickness", e.strokeWidth, 0.5f..24f, { vm.replace(e.copy(strokeWidth = (it * 2).roundToInt() / 2f)) }, { "$it pt" })
-            SliderRow("Opacity", alphaOf(e.color), 0.1f..1f, { vm.replace(e.copy(color = withAlpha(e.color, it))) }, { "${(it * 100).roundToInt()} %" })
+            SliderRow("Opacity", alphaOf(e.color), 0.1f..1f, { vm.replace(e.copy(color = withAlpha(e.color, it))) }, { "${(it * 100).roundToInt()}%" })
         }
         is MarkupElement -> {
             ColorRow(e.color, { vm.replace(e.copy(color = it)) })
-            SliderRow("Opacity", alphaOf(e.color), 0.1f..1f, { vm.replace(e.copy(color = withAlpha(e.color, it))) }, { "${(it * 100).roundToInt()} %" })
+            SliderRow("Opacity", alphaOf(e.color), 0.1f..1f, { vm.replace(e.copy(color = withAlpha(e.color, it))) }, { "${(it * 100).roundToInt()}%" })
         }
-        is ImageElement -> SliderRow("Opacity", e.opacity, 0.1f..1f, { vm.replace(e.copy(opacity = it)) }, { "${(it * 100).roundToInt()} %" })
+        is ImageElement -> SliderRow("Opacity", e.opacity, 0.1f..1f, { vm.replace(e.copy(opacity = it)) }, { "${(it * 100).roundToInt()}%" })
         is NoteElement -> ColorRow(e.color, { vm.replace(e.copy(color = it)) })
     }
     if (rotatable) SliderRow("Rotation", OverlayOps.rotationOf(e), 0f..359f, { vm.replace(OverlayOps.rotate(e, it.roundToInt().toFloat())) }, { "${it.roundToInt()}°" })

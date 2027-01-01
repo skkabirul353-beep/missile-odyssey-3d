@@ -134,14 +134,14 @@ class JobQueue @Inject constructor(
         val latest = AtomicReference<Pair<Int, Int>?>(null)
         val work = launch(Dispatchers.IO) {
             val me = coroutineContext[Job]!!
+            var folder: File? = null
             val outcome: Result<JobResult> = try {
                 // A document that crashes the app must not do so again on every start.
                 if (job.attempts > MAX_ATTEMPTS) throw PdfMasterException(ErrorCode.INTERRUPTED)
                 val spec = AppJson.decodeFromString(JobSpec.serializer(), File(dir, SPEC).readText())
                 val secret = (spec as? JobSpec.Protect)?.let { secrets[it.secretId] ?: throw PdfMasterException(ErrorCode.SECRET_EXPIRED) }
                 val out = if (spec is JobSpec.PdfToImages && !spec.zip) {
-                    val folder = FileNames.unique(FileNames.sanitize(spec.outputName)) { File(storage.library, it).exists() }
-                    File(storage.library, folder)
+                    File(storage.library, FileNames.unique(FileNames.sanitize(spec.outputName)) { File(storage.library, it).exists() }).also { folder = it }
                 } else {
                     storage.library
                 }
@@ -157,6 +157,7 @@ class JobQueue @Inject constructor(
                 (spec as? JobSpec.Protect)?.let { secrets.remove(it.secretId) }
                 Result.success(result)
             } catch (e: CancellationException) {
+                folder?.delete()
                 throw e
             } catch (e: PdfMasterException) {
                 // Only the category and exception types are logged, never messages that could quote a document.
@@ -167,6 +168,8 @@ class JobQueue @Inject constructor(
                 Result.failure(PdfMasterException(if (e is OutOfMemoryError) ErrorCode.OUT_OF_MEMORY else ErrorCode.PROCESSING_FAILED, cause = e))
             }
             withContext(NonCancellable) { finish(job, outcome) }
+            // Removes only an empty folder, left by a job that failed or was canceled.
+            folder?.delete()
         }
         running[job.id] = work
         val ticker = launch {
