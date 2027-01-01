@@ -333,7 +333,7 @@ fun CompressScreen(vm: ToolViewModel) = DocGate(vm, { it.modify }) { doc, sizes 
     }
     val e = estimate
     PdfToolScaffold(
-        vm, doc, when { estimating -> "Estimating the new size…"; e == null -> "${Sizes.format(original)} now"; else -> "${Sizes.format(original)} → about ${Sizes.format(e)}, ${Sizes.reductionPercent(original, e).coerceAtLeast(0)}% less" },
+        vm, doc, when { estimating -> "Estimating the new size…"; e == null -> "${Sizes.format(original)} now"; Sizes.reductionPercent(original, e) < 1 -> "${Sizes.format(original)}. This level won’t make it smaller"; else -> "${Sizes.format(original)} → about ${Sizes.format(e)}, ${Sizes.reductionPercent(original, e).coerceAtLeast(0)}% less" },
         "Compress", name.isNotBlank(),
         {
             vm.remember("compress", CompressionSettings.serializer(), form.value)

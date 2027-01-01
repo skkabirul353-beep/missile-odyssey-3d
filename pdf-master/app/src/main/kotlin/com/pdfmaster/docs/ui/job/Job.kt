@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.job
 
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.gestures.Orientation as DragDirection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import android.content.ClipData
@@ -221,10 +222,10 @@ fun JobScreen(ads: Ads, vm: JobViewModel = hiltViewModel()) {
 @Composable
 private fun SaveShare(files: List<DocumentEntity>) {
     val nav = LocalNavigator.current
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(Space.m)) {
         PrimaryButton(if (files.size == 1) "Save to device" else "Save all to folder", { nav.save(files.map { it.id }) }, Modifier.weight(1f).testTag("save"), Ic.Save)
         // Android limits how many files fit into one share action.
-        SecondaryButton("Share", { nav.share(files.map { it.id }) }, Modifier.weight(0.7f).heightIn(min = 52.dp).testTag("share"), Ic.Share, files.size <= 100)
+        SecondaryButton("Share", { nav.share(files.map { it.id }) }, Modifier.weight(0.7f).fillMaxHeight().testTag("share"), Ic.Share, files.size <= 100)
     }
 }
 

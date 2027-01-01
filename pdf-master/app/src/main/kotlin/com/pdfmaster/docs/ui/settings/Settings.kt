@@ -82,7 +82,7 @@ import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -203,7 +203,7 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
             }
         }
         item {
-            val region = Region(Locale.getDefault().country)
+            val region = Region(LocalConfiguration.current.locales[0].country)
             SettingsCard("Default PDF settings") {
                 Text("Paper size for new layouts", style = MaterialTheme.typography.bodyMedium)
                 ChoiceRow(listOf(null) + PaperSize.PRESETS.map { it.id }, paper, { id -> PaperSize.PRESETS.firstOrNull { it.id == id }?.label ?: "Automatic (${region.paper.label})" }, vm::setPaper)

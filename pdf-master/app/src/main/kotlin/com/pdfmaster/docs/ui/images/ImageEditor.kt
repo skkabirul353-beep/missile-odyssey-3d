@@ -161,6 +161,8 @@ private fun CropArea(item: ImageItem, edits: ImageEdits, free: Boolean, onChange
     val accent = MaterialTheme.colorScheme.secondary
     val current by rememberUpdatedState(edits)
     val change by rememberUpdatedState(onChange)
+    // Several movements can arrive before the screen is drawn again, so a drag continues from its own last state.
+    val dragged = remember { arrayOf(edits) }
     val b = bitmap
 
     fun frame(): Rect {
@@ -180,10 +182,11 @@ private fun CropArea(item: ImageItem, edits: ImageEdits, free: Boolean, onChange
 
     fun commit(points: List<PointPt>) {
         val up = points.map { turn(it, -loaded) }
-        change(
-            if (free) current.copy(quad = Quad.of(up))
-            else current.copy(quad = null, crop = RectPt(up.minOf { it.x }, up.minOf { it.y }, up.maxOf { it.x }, up.maxOf { it.y })),
-        )
+        val from = dragged[0]
+        dragged[0] =
+            if (free) from.copy(quad = Quad.of(up))
+            else from.copy(quad = null, crop = RectPt(up.minOf { it.x }, up.minOf { it.y }, up.maxOf { it.x }, up.maxOf { it.y }))
+        change(dragged[0])
     }
 
     Box(Modifier.fillMaxSize().onSizeChanged { size = it }) {
@@ -192,6 +195,7 @@ private fun CropArea(item: ImageItem, edits: ImageEdits, free: Boolean, onChange
                 var grabbed = -1
                 detectDragGestures(
                     onDragStart = { o ->
+                        dragged[0] = current
                         val f = frame()
                         val c = corners(current)
                         val d = c.map { hypot(f.left + it.x * f.width - o.x, f.top + it.y * f.height - o.y) }
@@ -206,7 +210,7 @@ private fun CropArea(item: ImageItem, edits: ImageEdits, free: Boolean, onChange
                     val f = frame()
                     if (grabbed < 0 || f.isEmpty) return@detectDragGestures
                     ch.consume()
-                    val c = corners(current).toMutableList()
+                    val c = corners(dragged[0]).toMutableList()
                     val dx = delta.x / f.width
                     val dy = delta.y / f.height
                     if (grabbed == 4) {

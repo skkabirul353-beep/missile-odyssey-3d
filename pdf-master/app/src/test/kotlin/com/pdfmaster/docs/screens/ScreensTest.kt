@@ -18,7 +18,6 @@ import com.pdfmaster.docs.data.DocumentEntity
 import com.pdfmaster.docs.ui.Category
 import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,10 +43,10 @@ class ScreensTest {
 
     @After fun stop() { scenario?.close() }
 
-    @Test fun smallPhone() = check("w320dp-h568dp-xhdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER"))
-    @Test fun phoneWithLargeText() = check("w411dp-h891dp-xhdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "MERGE", "SPLIT", "COMPRESS", "NUP", "ANNOTATE", "ORGANIZE", "WATERMARK", "IMAGES"), 1.5f)
-    @Test fun tablet() = check("w1280dp-h800dp-mdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER"))
-    @Test fun foldableInTheDark() = check("w673dp-h841dp-night-mdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "NUP", "ANNOTATE", "ORGANIZE", "CROP", "SPLIT"))
+    @Test fun smallPhone() = check("w320dp-h568dp-xhdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "RESULT/SPLIT"))
+    @Test fun phoneWithLargeText() = check("w411dp-h891dp-xhdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "MERGE", "SPLIT", "COMPRESS", "NUP", "ANNOTATE", "ORGANIZE", "WATERMARK", "IMAGES"), 1.5f)
+    @Test fun tablet() = check("w1280dp-h800dp-mdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "RESULT/SPLIT"))
+    @Test fun foldableInTheDark() = check("w673dp-h841dp-night-mdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "NUP", "ANNOTATE", "ORGANIZE", "CROP", "SPLIT"))
 
     /** Pictures for looking at the design. */
     @Test fun pictures() {
@@ -113,9 +112,11 @@ class ScreensTest {
                 if (t.takesPdf) tap(docs[0].name)
                 wait(hasTestTag("export") and isEnabled())
                 ui.onNodeWithTag("export").performClick()
-                ui.waitForIdle()
-                runBlocking(Dispatchers.IO) { app.queue.drain() } // WorkManager does this on a phone
+                // WorkManager does this on a phone.
+                val worker = kotlin.concurrent.thread(isDaemon = true) { runCatching { while (true) { Thread.sleep(50); runBlocking { app.queue.drain() } } } }
                 wait(hasText("Share") and hasClickAction())
+                worker.interrupt()
+                worker.join(5_000)
                 look(name)
                 back()
                 repeat(2) { if (ui.onAllNodesWithTag("tools").fetchSemanticsNodes().isEmpty()) back() }

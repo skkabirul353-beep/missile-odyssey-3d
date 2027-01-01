@@ -170,6 +170,35 @@ class AppTest : AppTestBase() {
         assertEquals(2, pages(result().single()).size)
     }
 
+    @Test fun cropsAPicture() {
+        intending(hasAction(MediaStore.ACTION_PICK_IMAGES)).respondWith(picked(link("scan_en.jpg")))
+        launch()
+        openTool(Tool.IMAGES)
+        tap("Choose photos")
+        ui.waitUntilAtLeastOneExists(hasTestTag("pictures"), 60_000)
+        tap("Crop & edit")
+        wait(" pixels")
+        fun size() = Regex("(\\d+) × (\\d+) pixels").find(texts())!!.destructured.let { (w, h) -> w.toInt() to h.toInt() }
+        val (w, h) = size()
+        val area = hasContentDescription("Picture with movable crop corners")
+        ui.waitUntil("the picture", 60_000) {
+            // All movements arrive at once, as on a busy phone. None of them may get lost.
+            ui.onNode(area).performTouchInput {
+                val pad = width * .06f
+                val k = minOf((width - 2 * pad) / w, (height - 2 * pad) / h)
+                down(Offset((width - w * k) / 2, (height - h * k) / 2))
+                repeat(20) { moveBy(Offset(w * k * .02f, h * k * .02f), 0) }
+                up()
+            }
+            size().first < w
+        }
+        val (w2, h2) = size()
+        assertTrue("$w x $h became $w2 x $h2", w2 in (w * .5f).toInt()..(w * .7f).toInt() && h2 in (h * .5f).toInt()..(h * .7f).toInt())
+        tap("Done")
+        export()
+        assertEquals(1, pages(result().single()).size)
+    }
+
     @Test fun readsEnglishFromAScan() {
         assumeFalse("Needs a device", onHost)
         val doc = seed("scan.pdf")
@@ -202,6 +231,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun protectsAndUnlocks() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("one.pdf")
         launch()
         openTool(Tool.PROTECT, doc)
@@ -256,6 +286,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun unfinishedWorkSurvives() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("twelve.pdf")
         launch()
         openTool(Tool.ORGANIZE, doc)
@@ -411,6 +442,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun singlePurposePageTools() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("twelve.pdf")
         launch()
         openTool(Tool.ROTATE, doc)
@@ -441,7 +473,12 @@ class AppTest : AppTestBase() {
         openTool(Tool.CROP, doc)
         ui.waitUntilAtLeastOneExists(hasTestTag("crop"), 60_000)
         val d = ui.onNodeWithTag("crop")
-        d.performTouchInput { swipe(Offset(20.dp.toPx(), 16.dp.toPx()), Offset(width * .4f, height * .4f), 500) }
+        // All movements arrive at once, as on a busy phone. None of them may get lost.
+        d.performTouchInput {
+            down(Offset(20.dp.toPx(), 16.dp.toPx()))
+            repeat(20) { moveBy(Offset(width * .02f, height * .02f), 0) }
+            up()
+        }
         wait("will be cropped")
         export()
         val sizes = PdfRenderSession.open(app, File(parts.storage.share, "test/photos.pdf")).use { it.pageSizes }

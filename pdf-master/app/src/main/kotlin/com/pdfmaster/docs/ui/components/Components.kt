@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.components
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
@@ -194,7 +195,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             Icon(icon, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
         }
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink(LocalTextStyle.current))
     }
 }
 
@@ -213,7 +214,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             Icon(icon, null, Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrink(LocalTextStyle.current))
     }
 }
 

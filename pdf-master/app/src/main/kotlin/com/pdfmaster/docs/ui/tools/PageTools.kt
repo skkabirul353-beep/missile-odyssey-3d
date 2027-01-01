@@ -217,10 +217,12 @@ private fun CropCanvas(ratio: Float, frame: RectPt, onChange: (RectPt) -> Unit, 
                 var r = false
                 var t = false
                 var b = false
+                // Several movements can arrive before the screen is drawn again, so the frame is carried along here.
+                var f = current
                 detectDragGestures(onDragStart = { o ->
                     val pw = size.width - 2 * px
                     val ph = size.height - 2 * py
-                    val f = current
+                    f = current
                     val x = o.x - px
                     val y = o.y - py
                     l = abs(x - f.left * pw) < grip
@@ -231,17 +233,15 @@ private fun CropCanvas(ratio: Float, frame: RectPt, onChange: (RectPt) -> Unit, 
                     c.consume()
                     val dx = d.x / (size.width - 2 * px)
                     val dy = d.y / (size.height - 2 * py)
-                    val f = current
-                    change(
-                        if (!l && !r && !t && !b) {
-                            val mx = dx.coerceIn(-f.left, 1 - f.right)
-                            val my = dy.coerceIn(-f.top, 1 - f.bottom)
-                            RectPt(f.left + mx, f.top + my, f.right + mx, f.bottom + my)
-                        } else RectPt(
-                            if (l) (f.left + dx).coerceIn(0f, f.right - 0.05f) else f.left, if (t) (f.top + dy).coerceIn(0f, f.bottom - 0.05f) else f.top,
-                            if (r) (f.right + dx).coerceIn(f.left + 0.05f, 1f) else f.right, if (b) (f.bottom + dy).coerceIn(f.top + 0.05f, 1f) else f.bottom,
-                        ),
+                    f = if (!l && !r && !t && !b) {
+                        val mx = dx.coerceIn(-f.left, 1 - f.right)
+                        val my = dy.coerceIn(-f.top, 1 - f.bottom)
+                        RectPt(f.left + mx, f.top + my, f.right + mx, f.bottom + my)
+                    } else RectPt(
+                        if (l) (f.left + dx).coerceIn(0f, f.right - 0.05f) else f.left, if (t) (f.top + dy).coerceIn(0f, f.bottom - 0.05f) else f.top,
+                        if (r) (f.right + dx).coerceIn(f.left + 0.05f, 1f) else f.right, if (b) (f.bottom + dy).coerceIn(f.top + 0.05f, 1f) else f.bottom,
                     )
+                    change(f)
                 }
             }.semantics { contentDescription = "Crop frame. Exact values are in Margins." },
         ) {
