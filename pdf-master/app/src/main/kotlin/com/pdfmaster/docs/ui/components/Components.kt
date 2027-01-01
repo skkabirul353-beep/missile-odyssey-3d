@@ -412,7 +412,7 @@ fun PasswordDialog(title: String, body: String, error: String?, onSubmit: (Strin
 }
 
 private val swatches = listOf(0xFF101828, 0xFFFFFFFF, 0xFFD92D20, 0xFFF79009, 0xFFFFD60A, 0xFF12B76A, 0xFF0BA5EC, 0xFF1D4ED8, 0xFF7A5AF8, 0xFFEE46BC, 0xFF8B5E34, 0xFF667085)
-private val swatchNames = listOf("Black", "White", "Red", "Orange", "Yellow", "Green", "Sky blue", "Blue", "Violet", "Pink", "Brown", "Grey")
+private val swatchNames = listOf("Black", "White", "Red", "Orange", "Yellow", "Green", "Sky blue", "Blue", "Violet", "Pink", "Brown", "Gray")
 
 /** Colour picker. Keeps the alpha of [color] unchanged. */
 @Composable

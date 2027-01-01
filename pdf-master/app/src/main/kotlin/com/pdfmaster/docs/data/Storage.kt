@@ -22,9 +22,11 @@ class Storage @Inject constructor(@ApplicationContext context: Context) {
     /** Decrypted working copies. Removed at the next start at the latest. */
     val unlocked = File(context.cacheDir, "unlocked")
     val temp = File(context.cacheDir, "tmp")
+    /** Copies handed to other apps when a document that lives elsewhere is shared. */
+    val share = File(context.cacheDir, "share")
 
     init {
-        listOf(library, imported, projects, signatures, jobs, work, unlocked, temp).forEach { it.mkdirs() }
+        listOf(library, imported, projects, signatures, jobs, work, unlocked, temp, share).forEach { it.mkdirs() }
     }
 
     fun job(id: String) = File(jobs, id)
@@ -35,6 +37,8 @@ class Storage @Inject constructor(@ApplicationContext context: Context) {
     /** Removes working data that no queued job still needs. */
     fun cleanUp(jobsActive: Boolean) {
         // A half-written result can only remain after the process was killed.
+        val day = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+        share.listFiles()?.filter { it.lastModified() < day }?.forEach { it.deleteRecursively() }
         library.walk().filter { it.isFile && it.name.endsWith(".part") }.forEach { if (!jobsActive) it.delete() }
         if (jobsActive) return
         temp.deleteRecursively()

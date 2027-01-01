@@ -73,12 +73,12 @@ class ProjectStore @Inject constructor(
     }
 
     /** Private copy of a document inside the project folder. */
-    suspend fun adopt(id: String, doc: WorkingDoc): SourceFile = withContext(Dispatchers.IO) {
+    suspend fun adopt(id: String, file: File, name: String): SourceFile = withContext(Dispatchers.IO) {
         val dir = storage.project(id).apply { mkdirs() }
-        if (dir.usableSpace < doc.file.length() + 20_000_000) throw PdfMasterException(ErrorCode.LOW_STORAGE)
+        if (dir.usableSpace < file.length() + 20_000_000) throw PdfMasterException(ErrorCode.LOW_STORAGE)
         val target = File(dir, "src_${UUID.randomUUID()}.pdf")
-        doc.file.copyTo(target)
-        SourceFile(target.path, doc.name)
+        file.copyTo(target)
+        SourceFile(target.path, name)
     }
 
     /** Copies a picture into the project. Throws IMAGE_FAILED when Android cannot decode it. */
@@ -104,10 +104,16 @@ class ProjectStore @Inject constructor(
         return ImageItem(UUID.randomUUID().toString(), file.path, name, w, h, file.length())
     }
 
-    /** Deletes folders without a database entry, e.g. from editors that were opened but never changed. */
+    /** Deletes what was never saved as a project: editors left without changes, watermark and batch pictures. */
     suspend fun removeOrphans() = withContext(Dispatchers.IO) {
         val known = dao.ids().toSet()
-        storage.projects.listFiles()?.filter { it.name !in known }?.forEach { it.deleteRecursively() }
+        val old = System.currentTimeMillis() - 24L * 3600 * 1000
+        for (dir in storage.projects.listFiles().orEmpty()) {
+            if (dir.name in known) continue
+            // Recent files may belong to a screen that Android is about to restore.
+            dir.listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
+            if (dir.list().isNullOrEmpty()) dir.delete()
+        }
     }
 
     private companion object {

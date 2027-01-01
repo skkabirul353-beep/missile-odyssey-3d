@@ -2,4 +2,6 @@
 <!-- Only finished documents can be shared, never working copies, projects or signatures. -->
 <paths>
     <files-path name="library" path="library/" />
+    <!-- Copies made for one share action, removed after a day. -->
+    <cache-path name="share" path="share/" />
 </paths>

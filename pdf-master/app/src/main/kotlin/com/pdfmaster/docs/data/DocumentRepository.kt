@@ -161,6 +161,11 @@ class DocumentRepository @Inject constructor(
         cached
     }
 
+    /** Local copy for a thumbnail. Never fetches anything and never returns an encrypted file. */
+    suspend fun peekFile(doc: DocumentEntity): File? = withContext(Dispatchers.IO) {
+        (doc.path?.let { File(it) } ?: File(storage.work, "${doc.id}.pdf")).takeIf { it.isFile && !inspector.mayBeEncrypted(it) }
+    }
+
     /**
      * Opens a document for a tool. Throws PASSWORD_REQUIRED or WRONG_PASSWORD when the user has to help. Encrypted
      * documents are decrypted into the private cache with the password the user typed.
@@ -201,6 +206,16 @@ class DocumentRepository @Inject constructor(
         } finally {
             temp.deleteRecursively()
         }
+    }
+
+    /** File that may be handed to another app. Documents outside the library are copied for this one action. */
+    suspend fun shareable(id: String): Pair<File, String> = withContext(Dispatchers.IO) {
+        val doc = dao.get(id) ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+        val file = localFile(doc)
+        if (file.path.startsWith(storage.library.path + "/")) return@withContext file to doc.mime
+        val dir = File(storage.share, UUID.randomUUID().toString()).apply { mkdirs() }
+        if (dir.usableSpace < file.length() + 20_000_000) throw PdfMasterException(ErrorCode.LOW_STORAGE)
+        file.copyTo(File(dir, FileNames.sanitize(FileNames.baseName(doc.name)) + "." + doc.name.substringAfterLast('.', "pdf"))) to doc.mime
     }
 
     suspend fun registerOutputs(outputs: List<OutputFile>, tool: String): List<DocumentEntity> {
