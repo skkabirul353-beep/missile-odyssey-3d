@@ -183,7 +183,7 @@ fun HomeScreen(ads: Ads, onOpen: (Uri) -> Unit, vm: HomeViewModel = hiltViewMode
                 }
             }
             if (favourites.isNotEmpty()) {
-                wide("favtitle") { SectionHeader("Favourite tools", Modifier.padding(top = Space.m)) }
+                wide("favtitle") { SectionHeader("Favorite tools", Modifier.padding(top = Space.m)) }
                 items(favourites, { "f" + it.name }) { t -> ToolTile(t) { nav.tool(t) } }
             }
             wide("tooltitle") { SectionHeader("Tools", Modifier.padding(top = Space.m)) { TextButton({ nav.open(ToolsRoute) }) { Text("All tools") } } }
@@ -240,7 +240,7 @@ private fun ToolRow(t: Tool, favourite: Boolean, onClick: () -> Unit, onToggle: 
             Text(t.title, style = MaterialTheme.typography.titleSmall)
             Text(t.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        ActionIcon(if (favourite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (favourite) "Remove ${t.title} from favourites" else "Add ${t.title} to favourites", onToggle, tint = if (favourite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+        ActionIcon(if (favourite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (favourite) "Remove ${t.title} from favorites" else "Add ${t.title} to favorites", onToggle, tint = if (favourite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -258,7 +258,7 @@ fun ToolsScreen(vm: HomeViewModel = hiltViewModel()) {
             wide("search") { ToolSearch(query) { query = it } }
             if (query.isNotBlank()) found(query, favourites, nav::tool, vm::toggle)
             else for (c in Category.entries) {
-                wide(c.name) { SectionHeader(c.title, Modifier.padding(top = Space.m)) }
+                wide("c" + c.name) { SectionHeader(c.title, Modifier.padding(top = Space.m)) }
                 items(Tool.entries.filter { it.category == c }, { it.name }) { t -> ToolRow(t, t in favourites, { nav.tool(t) }) { vm.toggle(t) } }
             }
         }

@@ -97,7 +97,7 @@ import java.text.DateFormat
 import java.util.Date
 import javax.inject.Inject
 
-enum class FileTab(val label: String) { RECENT("Recent"), ALL("All files"), CREATED("Created"), IMPORTED("Imported"), FAVOURITE("Favourites"), PROJECTS("Projects"), TRASH("Trash") }
+enum class FileTab(val label: String) { RECENT("Recent"), ALL("All files"), CREATED("Created"), IMPORTED("Imported"), FAVOURITE("Favorites"), PROJECTS("Projects"), TRASH("Trash") }
 enum class FileSort(val label: String) { NEWEST("Newest first"), OLDEST("Oldest first"), NAME("Name"), LARGEST("Largest first"), SMALLEST("Smallest first") }
 enum class FileKind(val label: String) { ANY("All types"), PDF("PDF"), PICTURES("Pictures"), OTHER("Text and ZIP") }
 
@@ -220,7 +220,7 @@ fun FilesScreen(onOpen: (Uri) -> Unit, vm: FilesViewModel = hiltViewModel()) {
                     else LazyVerticalGrid(GridCells.Adaptive(320.dp), Modifier.testTag("files"), contentPadding = PaddingValues(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         items(docs, { it.id }) { d ->
                             DocumentRow(d, vm.documents, { if (tab == FileTab.TRASH) sheetId = d.id else if (d.isPdf) nav.viewer(d.id) else nav.openExternally(d.id) }) {
-                                if (d.favourite) Icon(Icons.Rounded.Star, "Favourite", tint = MaterialTheme.colorScheme.tertiary)
+                                if (d.favourite) Icon(Icons.Rounded.Star, "Favorite", tint = MaterialTheme.colorScheme.tertiary)
                                 ActionIcon(Icons.Rounded.MoreVert, "Actions for ${d.name}", { sheetId = d.id })
                             }
                         }
@@ -254,7 +254,7 @@ fun FilesScreen(onOpen: (Uri) -> Unit, vm: FilesViewModel = hiltViewModel()) {
                     item { Line(Icons.Rounded.Share, "Share", done { nav.share(listOf(d.id)) }) }
                     item { Line(Icons.Rounded.SaveAlt, "Save a copy to device", done { nav.save(listOf(d.id)) }) }
                     item { Line(Icons.AutoMirrored.Rounded.OpenInNew, "Open with another app", done { nav.openExternally(d.id) }) }
-                    item { Line(if (d.favourite) Icons.Rounded.StarBorder else Icons.Rounded.Star, if (d.favourite) "Remove from favourites" else "Add to favourites", done { vm.favourite(d) }) }
+                    item { Line(if (d.favourite) Icons.Rounded.StarBorder else Icons.Rounded.Star, if (d.favourite) "Remove from favorites" else "Add to favorites", done { vm.favourite(d) }) }
                     item { Line(Icons.Rounded.Edit, "Rename") { dialog = "rename" } }
                     item { Line(Icons.Rounded.Delete, "Move to trash", done { vm.trash(d) }) }
                 }
@@ -275,7 +275,7 @@ private fun Empty(tab: FileTab, filtered: Boolean, pick: () -> Unit) {
     val (title, body) = when {
         filtered -> "Nothing found" to "Change the search or the file type."
         tab == FileTab.TRASH -> "Trash is empty" to "Files you delete stay here for ${PdfMasterApp.TRASH_DAYS} days."
-        tab == FileTab.FAVOURITE -> "No favourites yet" to "Add files from their menu to find them quickly."
+        tab == FileTab.FAVOURITE -> "No favorites yet" to "Add files from their menu to find them quickly."
         tab == FileTab.CREATED -> "Nothing created yet" to "Documents you make with the tools appear here."
         else -> "No files yet" to "Open a PDF from your device to get started."
     }

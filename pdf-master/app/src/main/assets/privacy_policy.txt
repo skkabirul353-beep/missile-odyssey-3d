@@ -1,0 +1,47 @@
+Last updated: January 1, 2027
+
+# In short
+
+Your documents stay on your device. PDF Master has no account, no cloud storage and no way for us to see your files. The app is free because it can show advertisements, and those need some data of their own.
+
+# Your documents
+
+Opening, editing, converting, scanning, compressing, protecting and recognizing text happen on your device. Documents, pictures, recognized text, signatures, file names and passwords are never sent to us or to anyone else, and are never used to choose advertisements.
+
+Files you create are kept in the app's private storage until you delete them. Deleted files stay in the trash for 30 days and can be removed sooner. Unfinished projects and a list of recent files are stored in the same place. Android backup is switched off for this app, so nothing of it reaches a backup account.
+
+Passwords are kept in memory only while they are needed and are never saved.
+
+A document leaves the app only when you share it, open it in another app or save a copy.
+
+# Permissions
+
+Camera: only for the document scanner, and only after you allow it. The app asks when you open the scanner. Without it, you can still use pictures you already have.
+
+Internet and network state: only for advertisements and the consent form.
+
+The app does not ask for access to your files, photos, location, contacts or microphone. You choose files with the system's own picker.
+
+# Advertisements
+
+If advertisements are active in your version, they come from Google AdMob. Google may process your IP address, the approximate location derived from it, device and advertising identifiers, information about the app and device, and how you interact with advertisements. Google uses this to deliver and measure advertisements, to limit repetition and to prevent fraud. If you agree, it is also used to personalize advertisements.
+
+Where the law requires it, you are asked for consent before any advertisement is requested. You can change your answer at any time under Settings, Ad privacy choices. You can also delete or reset the advertising ID in your device's settings.
+
+How Google uses data: https://policies.google.com/technologies/partner-sites
+
+# No analytics
+
+We do not use analytics or crash reporting services. If the app fails, Android may offer to send a report to Google Play, depending on your device settings. The app writes only technical error types to the device log, never content or names of documents.
+
+# Children
+
+The app is a general tool and is not directed at children.
+
+# Your rights
+
+We hold no personal data about you, so there is nothing we could show, correct or delete. Removing the app deletes everything it stored. For data processed by Google, please use the privacy controls of your Google account and device.
+
+# Changes and contact
+
+Changes to this policy are published with a new date. Questions can be sent to the contact address on PDF Master's page in Google Play.

@@ -157,7 +157,7 @@ fun JobScreen(ads: Ads, vm: JobViewModel = hiltViewModel()) {
                     item {
                         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Space.s)) {
                             Text(
-                                if (!done) "${list.size - open} of ${list.size} done" else "${list.size - failed - cancelled} of ${list.size} finished" + (if (failed > 0) ", $failed failed" else "") + if (cancelled > 0) ", $cancelled cancelled" else "",
+                                if (!done) "${list.size - open} of ${list.size} done" else "${list.size - failed - cancelled} of ${list.size} finished" + (if (failed > 0) ", $failed failed" else "") + if (cancelled > 0) ", $cancelled canceled" else "",
                                 style = MaterialTheme.typography.titleLarge,
                             )
                             if (!done) {

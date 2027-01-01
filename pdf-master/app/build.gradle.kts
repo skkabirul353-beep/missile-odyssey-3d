@@ -68,6 +68,9 @@ android {
         }
     }
 
+    // The same real documents that test the engine also test the app.
+    sourceSets["androidTest"].assets.directories += "../core/engine/src/androidTest/assets"
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -130,5 +133,6 @@ dependencies {
     androidTestImplementation(libs.compose.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.espresso.intents)
     debugImplementation(libs.compose.test.manifest)
 }

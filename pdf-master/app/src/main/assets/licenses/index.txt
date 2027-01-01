@@ -1,0 +1,26 @@
+AndroidX, Jetpack Compose, CameraX, Room, WorkManager|The Android Open Source Project|Apache License 2.0|apache-2.0.txt
+Kotlin, Coroutines, Serialization, Compose Multiplatform|JetBrains and contributors|Apache License 2.0|apache-2.0.txt
+Dagger and Hilt, Guava, Error Prone, AutoValue|Google|Apache License 2.0|apache-2.0.txt
+Okio|Square|Apache License 2.0|apache-2.0.txt
+Jakarta Inject, JSpecify, JSR-305|Their authors|Apache License 2.0|apache-2.0.txt
+Reorderable|Calvin Liang|Apache License 2.0|apache-2.0.txt
+PDFBox for Android|Tom Roush|Apache License 2.0|apache-2.0.txt
+Apache PDFBox (notice)|The Apache Software Foundation|Notice|pdfbox-notice.txt
+PdfiumAndroidKt|Legere|Apache License 2.0|apache-2.0.txt
+PDFium|The PDFium Authors|BSD 3-Clause and Apache 2.0|pdfium.txt
+Abseil|The Abseil Authors|Apache License 2.0|apache-2.0.txt
+Anti-Grain Geometry|Maxim Shemanarev|Permissive notice|agg.txt
+FreeType|The FreeType Project|FreeType License|freetype.txt
+ICU|Unicode and others|Unicode License|icu.txt
+Little CMS|Marti Maria Saguer|MIT License|lcms.txt
+OpenJPEG|UCLouvain and others|BSD 2-Clause|openjpeg.txt
+libjpeg-turbo|The libjpeg-turbo Project|BSD-style and IJG|libjpeg-turbo.txt
+Independent JPEG Group's software|Thomas G. Lane, Guido Vollbeding|IJG License|libjpeg.txt
+libpng|The PNG Reference Library Authors|PNG Reference Library License|libpng.txt
+zlib|Jean-loup Gailly and Mark Adler|zlib License|zlib.txt
+Bouncy Castle|The Legion of the Bouncy Castle|MIT License|bouncycastle.txt
+Tesseract and its English model|Google and contributors|Apache License 2.0|apache-2.0.txt
+Tesseract4Android|Adaptech and contributors|Apache License 2.0|apache-2.0.txt
+Leptonica|Leptonica|BSD 2-Clause|leptonica.txt
+Manrope (font)|The Manrope Project Authors|SIL Open Font License 1.1|manrope-ofl.txt
+Liberation Sans (font)|Google and Red Hat|SIL Open Font License 1.1|liberation-ofl.txt

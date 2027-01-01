@@ -162,7 +162,7 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
         item { Link(Icons.Rounded.Language, "Text recognition languages", vm.installed.joinToString { OcrLanguages.displayName(it) }.ifEmpty { "Loading…" }) { nav.open(LanguagesRoute) } }
         item { Link(Icons.Rounded.PrivacyTip, "Privacy policy", "What stays on your device and what ads use") { nav.open(PrivacyRoute) } }
         if (options && activity != null) item {
-            Link(Icons.Rounded.Campaign, "Ad privacy choices", "Change your consent for personalised ads") {
+            Link(Icons.Rounded.Campaign, "Ad privacy choices", "Change your consent for personalized ads") {
                 ads.showPrivacyOptions(activity) { failed -> if (failed) vm.message = UserMessage("Not available right now", "The form needs an internet connection. Try again later.") }
             }
         }
