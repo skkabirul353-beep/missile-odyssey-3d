@@ -79,7 +79,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    androidResources { noCompress += "traineddata" }
+    androidResources {
+        noCompress += "traineddata"
+        // Libraries bring texts in about 80 languages. The app is in English, so it must not claim the others.
+        localeFilters += "en"
+    }
     packaging {
         resources.excludes += setOf(
             "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES",

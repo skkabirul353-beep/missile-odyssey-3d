@@ -15,6 +15,15 @@ Date: 1 January 2027.
 
 Pdfium adds about 2.6 MB to an arm64 download. Its 64-bit libraries are aligned to 16 KB pages.
 
+### PDFBox 3 does not run on Android
+
+Checked on 1 January 2027 with the official `pdfbox-3.0.3.jar`. Of its 757 classes, 153 refer to `java.awt` or `javax.imageio`,
+which Android does not have. Core classes such as `PDPageContentStream`, `PDRectangle` and `Matrix` are among them. The newest
+Android port on Maven Central is `com.tom-roush:pdfbox-android` 2.0.27.0 from January 2023. It is based on PDFBox 2.
+
+PDF Master therefore uses the Android port for writing and PDFium for display. Both pass their tests on Android 14. The port is no
+longer updated often, which is a risk: all calls to it stay inside `core/engine`, so it can be replaced later.
+
 ## OCR engines for English
 
 ### Result

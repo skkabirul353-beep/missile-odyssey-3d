@@ -73,6 +73,12 @@ data class PaperSize(val id: String, val label: String, val widthPt: Float, val 
         /** Custom paper from millimetres; values are limited to what common PDF viewers can open. */
         fun customMm(w: Float, h: Float): PaperSize =
             mm("CUSTOM", "Custom", w.coerceIn(MIN_MM, MAX_MM), h.coerceIn(MIN_MM, MAX_MM))
+
+        val MIN_PT = Units.mmToPt(MIN_MM)
+        val MAX_PT = Units.mmToPt(MAX_MM)
+
+        /** Like [customMm], for sizes that are already in points. */
+        fun custom(w: Float, h: Float): PaperSize = PaperSize("CUSTOM", "Custom", w.coerceIn(MIN_PT, MAX_PT), h.coerceIn(MIN_PT, MAX_PT))
     }
 }
 

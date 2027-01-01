@@ -143,7 +143,7 @@ fun NumbersPanel(s: PageNumberSettings, onChange: (PageNumberSettings) -> Unit) 
         }
         AnchorPicker(s.anchor, { onChange(s.copy(anchor = it)) }, middle = false)
         SliderRow("Font size", s.fontSize, 6f..36f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
-        MmSlider("Distance from the edge", s.margin, 40f) { onChange(s.copy(margin = it)) }
+        LengthSlider("Distance from the edge", s.margin, 40f) { onChange(s.copy(margin = it)) }
         ColorRow(s.color, { onChange(s.copy(color = it)) })
     }
 }
@@ -164,7 +164,7 @@ fun HeaderFooterPanel(s: HeaderFooterSettings, onChange: (HeaderFooterSettings) 
     part("Footer", s.footer, s.footerAlign) { t, a -> onChange(s.copy(footer = t, footerAlign = a)) }
     Group("Style") {
         SliderRow("Font size", s.fontSize, 6f..36f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
-        MmSlider("Margins", s.margin, 40f) { onChange(s.copy(margin = it)) }
+        LengthSlider("Margins", s.margin, 40f) { onChange(s.copy(margin = it)) }
         ColorRow(s.color, { onChange(s.copy(color = it)) })
     }
 }

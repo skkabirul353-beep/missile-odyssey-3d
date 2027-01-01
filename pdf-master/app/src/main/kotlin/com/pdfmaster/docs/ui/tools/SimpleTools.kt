@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.CompressionSettings
 import com.pdfmaster.core.domain.DocumentInfo
 import com.pdfmaster.core.domain.FileNames
@@ -442,7 +443,7 @@ fun MetadataScreen(vm: ToolViewModel) = DocGate(vm) { doc, sizes ->
                 SizeFact("Size", Sizes.format(doc.file.length()), Modifier.weight(1f))
                 SizeFact("PDF version", i.version, Modifier.weight(1f))
             }
-            sizes.firstOrNull()?.let { SizeFact("First page", "${mm(it.width)} × ${mm(it.height)} mm") }
+            sizes.firstOrNull()?.let { SizeFact("First page", Region.current.text(it.width, it.height)) }
             i.created?.let { SizeFact("Created", it) }
             i.modified?.let { SizeFact("Modified", it) }
             SizeFact("Encryption", i.encryption ?: "None")

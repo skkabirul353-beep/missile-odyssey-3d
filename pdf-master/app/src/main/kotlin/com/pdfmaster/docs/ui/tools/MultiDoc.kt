@@ -57,6 +57,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.CompressionSettings
 import com.pdfmaster.core.domain.DocumentPermissions
 import com.pdfmaster.core.domain.ErrorCode
@@ -391,7 +392,7 @@ fun BatchScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
 
     fun jobs(): List<NewJob> = if (op == BatchOp.PICTURES) pictures.value.map {
         val n = FileNames.baseName(it.name)
-        NewJob(it.name, JobSpec.ImagesToPdf(listOf(it), ImagePdfSettings(autoOrientation = true), n))
+        NewJob(it.name, JobSpec.ImagesToPdf(listOf(it), ImagePdfSettings(paper = Region.current.paper, autoOrientation = true), n))
     } else ready.mapIndexed { i, s ->
         val d = s.doc
         val n = d.baseName + if (op.suffix.isEmpty()) "" else "_${op.suffix}"
@@ -416,7 +417,7 @@ fun BatchScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
                 BatchOp.EXTRACT -> SplitPanel(split.value, { split.value = it }, splits.firstOrNull { it.second.second != null }?.second?.second)
                 BatchOp.WATERMARK -> WatermarkPanel(mark.value, { mark.value = it }, tool)
                 BatchOp.NUMBERS -> NumbersPanel(numbers.value) { numbers.value = it }
-                BatchOp.PICTURES -> Notice("Each picture becomes its own A4 document. Use “Images to PDF” to put several pictures into one file.")
+                BatchOp.PICTURES -> Notice("Each picture becomes its own ${Region.current.paper.label} document. Use “Images to PDF” to put several pictures into one file.")
             }
             SectionHeader("Files", action = { TonalButton("Add", if (op == BatchOp.PICTURES) ::pickPictures else add, icon = Icons.Rounded.Add) })
             if (op == BatchOp.PICTURES) {

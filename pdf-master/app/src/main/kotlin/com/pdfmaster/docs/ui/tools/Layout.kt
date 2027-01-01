@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.pdfmaster.core.domain.OverlayElement
 import com.pdfmaster.core.domain.PageRanges
 import com.pdfmaster.core.domain.PaperSize
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.SheetPlan
 import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.domain.Units
@@ -143,32 +144,35 @@ fun PaperPicker(paper: PaperSize, onChange: (PaperSize) -> Unit, allowNone: Bool
     ChoiceRow(options, selected, { id -> when (id) { "NONE" -> noneLabel; "CUSTOM" -> "Custom"; else -> PaperSize.PRESETS.first { it.id == id }.label } }, { id ->
         when (id) {
             "NONE" -> onNone()
-            "CUSTOM" -> onChange(PaperSize.customMm(Units.ptToMm(paper.widthPt), Units.ptToMm(paper.heightPt)))
+            "CUSTOM" -> onChange(PaperSize.custom(paper.widthPt, paper.heightPt))
             else -> onChange(PaperSize.PRESETS.first { it.id == id })
         }
     })
     if (!none && paper.id == "CUSTOM") {
-        var w by rememberSaveable { mutableStateOf(mm(paper.widthPt)) }
-        var h by rememberSaveable { mutableStateOf(mm(paper.heightPt)) }
-        fun check(t: String) = t.replace(',', '.').toFloatOrNull()?.takeIf { it in PaperSize.MIN_MM..PaperSize.MAX_MM }
+        val region = Region.current
+        var w by rememberSaveable { mutableStateOf(region.number(paper.widthPt)) }
+        var h by rememberSaveable { mutableStateOf(region.number(paper.heightPt)) }
+        fun check(t: String) = region.parse(t, PaperSize.MIN_PT, PaperSize.MAX_PT)
         fun apply() {
             val a = check(w)
             val b = check(h)
-            if (a != null && b != null) onChange(PaperSize.customMm(a, b))
+            if (a != null && b != null) onChange(PaperSize.custom(a, b))
         }
-        val range = "${PaperSize.MIN_MM.toInt()}–${PaperSize.MAX_MM.toInt()} mm"
+        val range = "${region.number(PaperSize.MIN_PT)}–${region.text(PaperSize.MAX_PT)}"
         Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            AppTextField(w, { w = it; apply() }, "Short side", Modifier.weight(1f), number = true, suffix = "mm", error = if (check(w) == null) range else null)
-            AppTextField(h, { h = it; apply() }, "Long side", Modifier.weight(1f), number = true, suffix = "mm", error = if (check(h) == null) range else null)
+            AppTextField(w, { w = it; apply() }, "Short side", Modifier.weight(1f), number = true, suffix = region.unit, error = if (check(w) == null) range else null)
+            AppTextField(h, { h = it; apply() }, "Long side", Modifier.weight(1f), number = true, suffix = region.unit, error = if (check(h) == null) range else null)
         }
     }
 }
 
-fun mm(pt: Float): String = ((Units.ptToMm(pt) * 10).roundToInt() / 10f).toString().removeSuffix(".0")
-
+/** A distance on paper, shown in the unit of the region and kept in points. */
 @Composable
-fun MmSlider(title: String, pt: Float, maxMm: Float, onChange: (Float) -> Unit) =
-    SliderRow(title, Units.ptToMm(pt), 0f..maxMm, { onChange(Units.mmToPt((it * 2).roundToInt() / 2f)) }, { "${((it * 2).roundToInt() / 2f).toString().removeSuffix(".0")} mm" })
+fun LengthSlider(title: String, pt: Float, maxMm: Float, onChange: (Float) -> Unit) {
+    val region = Region.current
+    fun snap(v: Float) = (v / region.step).roundToInt() * region.step
+    SliderRow(title, region.fromPt(pt), 0f..snap(region.fromPt(Units.mmToPt(maxMm))), { onChange(region.toPt(snap(it))) }, { region.text(region.toPt(snap(it))) })
+}
 
 // -------------------------------------------------------------------- previews
 

@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.BookletBinding
 import com.pdfmaster.core.domain.BookletPlanner
 import com.pdfmaster.core.domain.BookletSettings
@@ -60,7 +61,7 @@ internal val ScaleMode.label get() = when (this) { ScaleMode.FIT -> "Fit"; Scale
 @Composable
 fun NupScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) { doc, sizes ->
     val nav = LocalNavigator.current
-    val form = vm.form("nup", NupSettings.serializer(), NupSettings())
+    val form = vm.form("nup", NupSettings.serializer(), NupSettings(paper = Region.current.paper))
     val s = form.value
     var range by rememberSaveable { mutableStateOf("") }
     var order by rememberSaveable { mutableStateOf("") }
@@ -132,9 +133,9 @@ fun NupScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) { do
             ToggleRow("Turn pages to fit better", s.autoRotate, { v -> form.update { it.copy(autoRotate = v) } })
         }
         FoldSection("Spacing and margins") {
-            MmSlider("Horizontal spacing", s.gapX, 30f) { v -> form.update { it.copy(gapX = v) } }
-            MmSlider("Vertical spacing", s.gapY, 30f) { v -> form.update { it.copy(gapY = v) } }
-            MmSlider("Outer margins", s.margins.left, 40f) { v -> form.update { it.copy(margins = Margins.all(v)) } }
+            LengthSlider("Horizontal spacing", s.gapX, 30f) { v -> form.update { it.copy(gapX = v) } }
+            LengthSlider("Vertical spacing", s.gapY, 30f) { v -> form.update { it.copy(gapY = v) } }
+            LengthSlider("Outer margins", s.margins.left, 40f) { v -> form.update { it.copy(margins = Margins.all(v)) } }
         }
         FoldSection("Border and background") {
             ToggleRow("Border around each page", s.border, { v -> form.update { it.copy(border = v) } })
@@ -158,7 +159,7 @@ fun NupScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) { do
 @Composable
 fun BookletScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) { doc, sizes ->
     val nav = LocalNavigator.current
-    val form = vm.form("booklet", BookletSettings.serializer(), BookletSettings())
+    val form = vm.form("booklet", BookletSettings.serializer(), BookletSettings(paper = Region.current.paper))
     val s = form.value
     var range by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("${doc.baseName}_booklet") }
@@ -187,8 +188,8 @@ fun BookletScreen(vm: ToolViewModel) = DocGate(vm, { it.extract || it.modify }) 
             }
         }
         Group("Margins") {
-            MmSlider("Space at the fold", s.bindingMargin, 40f) { v -> form.update { it.copy(bindingMargin = v) } }
-            MmSlider("Outer margin", s.outerMargin, 30f) { v -> form.update { it.copy(outerMargin = v) } }
+            LengthSlider("Space at the fold", s.bindingMargin, 40f) { v -> form.update { it.copy(bindingMargin = v) } }
+            LengthSlider("Outer margin", s.outerMargin, 30f) { v -> form.update { it.copy(outerMargin = v) } }
             ToggleRow("Print a fold line", s.foldLine, { v -> form.update { it.copy(foldLine = v) } })
         }
         Group("Pages") {

@@ -52,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.CardMarks
 import com.pdfmaster.core.domain.CardPlanner
 import com.pdfmaster.core.domain.CardPreset
@@ -107,14 +108,13 @@ import com.pdfmaster.docs.ui.components.ToggleRow
 import com.pdfmaster.docs.ui.editor.AutoSaver
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.tools.LanguagePanel
-import com.pdfmaster.docs.ui.tools.MmSlider
+import com.pdfmaster.docs.ui.tools.LengthSlider
 import com.pdfmaster.docs.ui.tools.NameField
 import com.pdfmaster.docs.ui.tools.PaperPicker
 import com.pdfmaster.docs.ui.tools.PreviewPager
 import com.pdfmaster.docs.ui.tools.SheetPreview
 import com.pdfmaster.docs.ui.tools.SplitLayout
 import com.pdfmaster.docs.ui.tools.label
-import com.pdfmaster.docs.ui.tools.mm
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -151,7 +151,7 @@ class ImagesViewModel @Inject constructor(
     val projectId: String = saved["project"] ?: saved["created"] ?: projects.newId().also { saved["created"] = it }
     var images by mutableStateOf<List<ImageItem>>(emptyList())
         private set
-    var settings by mutableStateOf(if (tool == Tool.SCAN) ImagePdfSettings(autoOrientation = true) else ImagePdfSettings())
+    var settings by mutableStateOf(ImagePdfSettings(paper = Region.current.paper, autoOrientation = tool == Tool.SCAN))
         private set
     var name by mutableStateOf((if (tool == Tool.SCAN) "Scan " else if (tool == Tool.CARDS) "Cards " else "Pictures ") + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
         private set
@@ -431,7 +431,7 @@ fun ImagesScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                     ChoiceRow(listOf(ImageFilter.DOCUMENT, ImageFilter.NONE, ImageFilter.GRAYSCALE, ImageFilter.BLACK_WHITE), look.filter, { it.label }, { vm.applyLook(look.copy(filter = it)) })
                 }
                 Group("Page") {
-                    PaperPicker(s.paper ?: PaperSize.A4, { p2 -> vm.set { it.copy(paper = p2) } }, true, s.paper == null, "Same as picture") { vm.set { it.copy(paper = null) } }
+                    PaperPicker(s.paper ?: Region.current.paper, { p2 -> vm.set { it.copy(paper = p2) } }, true, s.paper == null, "Same as picture") { vm.set { it.copy(paper = null) } }
                     if (s.paper != null) {
                         ChoiceRow(listOf("Automatic", "Portrait", "Landscape"), if (s.autoOrientation) "Automatic" else s.orientation.label, { it }, { o ->
                             vm.set { it.copy(autoOrientation = o == "Automatic", orientation = if (o == "Landscape") Orientation.LANDSCAPE else Orientation.PORTRAIT) }
@@ -439,7 +439,7 @@ fun ImagesScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                         ChoiceRow(ScaleMode.entries, s.scaleMode, { it.label }, { m -> vm.set { it.copy(scaleMode = m) } })
                         if (s.scaleMode == ScaleMode.FILL) Text("Fills the page and crops what doesn’t fit.", style = MaterialTheme.typography.bodySmall)
                     }
-                    MmSlider("Margins", s.margins.left, 50f) { v -> vm.set { it.copy(margins = Margins.all(v)) } }
+                    LengthSlider("Margins", s.margins.left, 50f) { v -> vm.set { it.copy(margins = Margins.all(v)) } }
                 }
                 FoldSection("Alignment and background") {
                     ChoiceRow(HAlign.entries, s.hAlign, { it.label }, { a -> vm.set { it.copy(hAlign = a) } })
@@ -469,7 +469,7 @@ fun ImagesScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
 fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     val (photos, files) = rememberImagePickers { vm.add(it) }
-    val form = tool.form("cards", CardSheetSettings.serializer(), CardSheetSettings())
+    val form = tool.form("cards", CardSheetSettings.serializer(), CardSheetSettings(paper = Region.current.paper))
     val s = vm.cards ?: form.value
     fun change(n: CardSheetSettings) {
         form.value = n
@@ -504,16 +504,19 @@ fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                 Group("Size of each picture") {
                     val current = CardPreset.ALL.firstOrNull { kotlin.math.abs(Units.mmToPt(it.widthMm) - s.cardWidth) < 0.2f && kotlin.math.abs(Units.mmToPt(it.heightMm) - s.cardHeight) < 0.2f }
                     ChoiceRow(CardPreset.ALL, current, { it.label }, { c -> resize(Units.mmToPt(c.widthMm), Units.mmToPt(c.heightMm)) })
-                    var w by rememberSaveable(s.cardWidth) { mutableStateOf(mm(s.cardWidth)) }
-                    var h by rememberSaveable(s.cardHeight) { mutableStateOf(mm(s.cardHeight)) }
-                    fun parse(t: String) = t.replace(',', '.').toFloatOrNull()?.takeIf { it in 5f..400f }
+                    val region = Region.current
+                    var w by rememberSaveable(s.cardWidth) { mutableStateOf(region.number(s.cardWidth)) }
+                    var h by rememberSaveable(s.cardHeight) { mutableStateOf(region.number(s.cardHeight)) }
+                    val (min, max) = Units.mmToPt(5f) to Units.mmToPt(400f)
+                    val range = "${region.number(min)}–${region.text(max)}"
+                    fun parse(t: String) = region.parse(t, min, max)
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                        AppTextField(w, { w = it }, "Width", Modifier.weight(1f), number = true, suffix = "mm", error = if (parse(w) == null) "5–400 mm" else null)
-                        AppTextField(h, { h = it }, "Height", Modifier.weight(1f), number = true, suffix = "mm", error = if (parse(h) == null) "5–400 mm" else null)
+                        AppTextField(w, { w = it }, "Width", Modifier.weight(1f), number = true, suffix = region.unit, error = if (parse(w) == null) range else null)
+                        AppTextField(h, { h = it }, "Height", Modifier.weight(1f), number = true, suffix = region.unit, error = if (parse(h) == null) range else null)
                     }
                     val nw = parse(w)
                     val nh = parse(h)
-                    if (nw != null && nh != null && (w != mm(s.cardWidth) || h != mm(s.cardHeight))) TonalButton("Use ${w} × ${h} mm", { resize(Units.mmToPt(nw), Units.mmToPt(nh)) })
+                    if (nw != null && nh != null && (w != region.number(s.cardWidth) || h != region.number(s.cardHeight))) TonalButton("Use ${region.text(nw, nh)}", { resize(nw, nh) })
                     TonalButton("Swap width and height", { resize(s.cardHeight, s.cardWidth) })
                     ChoiceRow(listOf(ScaleMode.FILL, ScaleMode.FIT), s.scaleMode, { if (it == ScaleMode.FILL) "Fill, crop the edges" else "Show completely" }, { m -> change(s.copy(scaleMode = m)) })
                 }
@@ -534,9 +537,9 @@ fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                     ChoiceRow(Orientation.entries, s.orientation, { it.label }, { o -> if (o != s.orientation) change(s.copy(orientation = o, rows = s.columns, columns = s.rows)) })
                 }
                 FoldSection("Spacing and cutting", true) {
-                    MmSlider("Horizontal gap", s.gapX, 20f) { v -> change(s.copy(gapX = v)) }
-                    MmSlider("Vertical gap", s.gapY, 20f) { v -> change(s.copy(gapY = v)) }
-                    MmSlider("Page margin", s.margin, 30f) { v -> change(s.copy(margin = v)) }
+                    LengthSlider("Horizontal gap", s.gapX, 20f) { v -> change(s.copy(gapX = v)) }
+                    LengthSlider("Vertical gap", s.gapY, 20f) { v -> change(s.copy(gapY = v)) }
+                    LengthSlider("Page margin", s.margin, 30f) { v -> change(s.copy(margin = v)) }
                     ChoiceRow(CardMarks.entries, s.marks, { when (it) { CardMarks.NONE -> "No marks"; CardMarks.CUT_LINES -> "Cut lines"; CardMarks.CROP_MARKS -> "Crop marks" } }, { m -> change(s.copy(marks = m)) })
                 }
                 NameField(vm.name, vm::rename)
