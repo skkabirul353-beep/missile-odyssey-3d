@@ -1,10 +1,9 @@
 package com.pdfmaster.docs.ui.viewer
 
-import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.core.animateDpAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +11,7 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -207,13 +207,15 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         // Keep the zoom relative to the page width when the device is turned.
         val relative = if (first) 1f else scale / widthScale()
         size = s
-        scale = if (horizontal && first) pageScale() else (widthScale() * relative).coerceIn(minScale(), maxScale())
+        scale = if (horizontal && first) pageScale() else if (first && s.width > 840 * d.density) startScale() else (widthScale() * relative).coerceIn(minScale(), maxScale())
         goTo(page)
         if (first && pendingFraction > 0f) offset = clamp(offset.copy(y = offset.y - sizes[page].height * scale * pendingFraction))
     }
 
     private fun widthScale() = size.width / (if (horizontal) sizes[currentPage].width else maxW)
     private fun pageScale(p: Int = currentPage) = sizes.getOrNull(p)?.let { min(size.width / it.width, room / it.height) * 0.98f } ?: 1f
+    /** On tablets a page as wide as the screen shows only a few lines, so reading starts with most of the page in sight. */
+    private fun startScale() = min(widthScale(), max(pageScale() * 1.3f, 640f * density / maxW))
     private fun minScale() = min(widthScale(), pageScale()) * 0.5f
     private fun maxScale() = max(widthScale() * 8f, density * 160f / 72f * 4f)
 

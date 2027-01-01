@@ -450,7 +450,7 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
     val colors = MaterialTheme.colorScheme
     val styled = cur != null || vm.pen.hasStyle
     AppScaffold(
-        tool.title, nav::back, "Saved automatically",
+        if (tool == Tool.SIGN) "Sign" else tool.title, nav::back, "Saved automatically",
         actions = {
             ActionIcon(Ic.Undo, "Undo", vm::undo, vm.history.canUndo)
             ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)
@@ -547,9 +547,10 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
         }
     }
     val first = rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(vm.pageText) {
-        // Explain the difference once per document when the first page turns out to be a scan.
-        if (first.value && vm.pageText != null && vm.pageText!!.text.none { it.isLetterOrDigit() } && vm.isEmpty) { first.value = false; dialog = "about" }
+    LaunchedEffect(vm.pen, vm.pageText) {
+        // Marking needs text. On a scan, say so when a marking tool is chosen, and only once.
+        val scan = vm.pageText?.text?.none { it.isLetterOrDigit() } == true
+        if (first.value && scan && vm.pen in setOf(Pen.HIGHLIGHT, Pen.UNDERLINE, Pen.STRIKE)) { first.value = false; dialog = "about" }
     }
 }
 

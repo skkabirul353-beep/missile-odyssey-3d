@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -37,6 +38,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -189,10 +191,15 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** Centers forms and lists in a comfortable width on tablets. */
+fun Modifier.formWidth() = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = Space.column).fillMaxWidth()
+
+/** With [onTint] the button stands on a colored card and is as tall as the main button beside it. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onTint: Boolean = false) {
     androidx.compose.material3.FilledTonalButton(
-        onClick, modifier.heightIn(min = Space.touch), enabled = enabled, shape = MaterialTheme.shapes.medium,
+        onClick, modifier.heightIn(min = if (onTint) 52.dp else Space.touch), enabled = enabled, shape = MaterialTheme.shapes.medium,
+        colors = if (onTint) ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.onSurface) else ButtonDefaults.filledTonalButtonColors(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
         if (icon != null) {

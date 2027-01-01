@@ -295,7 +295,7 @@ fun MergeScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
         if (vm.items.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(p).padding(Space.l)) {
                 ToolIntro(tool.tool) { PrimaryButton("Choose PDFs", add, icon = Ic.Add) }
-                Text("Add two or more documents. Put them in any order, and pick single pages from each of them if you like.", Modifier.padding(Space.l), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text("Add two or more documents. Put them in any order, and pick single pages from each of them if you like.", Modifier.fillMaxWidth().padding(Space.l), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             return@AppScaffold
         }

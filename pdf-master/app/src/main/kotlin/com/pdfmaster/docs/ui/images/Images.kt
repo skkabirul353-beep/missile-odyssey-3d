@@ -1,6 +1,6 @@
 package com.pdfmaster.docs.ui.images
 
-import com.pdfmaster.docs.ui.tools.label
+import com.pdfmaster.docs.ui.components.formWidth
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -94,6 +94,7 @@ import com.pdfmaster.docs.ui.components.LabeledAction
 import com.pdfmaster.docs.ui.components.LoadingState
 import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.Notice
+import com.pdfmaster.docs.ui.components.PreviewPager
 import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.SecondaryButton
 import com.pdfmaster.docs.ui.components.SettingsCard
@@ -107,9 +108,9 @@ import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.tools.LanguagePanel
 import com.pdfmaster.docs.ui.tools.LengthSlider
 import com.pdfmaster.docs.ui.tools.PaperPicker
-import com.pdfmaster.docs.ui.components.PreviewPager
 import com.pdfmaster.docs.ui.tools.SheetPreview
 import com.pdfmaster.docs.ui.tools.ToolIntro
+import com.pdfmaster.docs.ui.tools.label
 import com.pdfmaster.docs.ui.tools.saveTab
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
@@ -374,10 +375,10 @@ private fun PickPictures(vm: ImagesViewModel, photos: () -> Unit, files: () -> U
         Column(Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState()).padding(Space.l), Arrangement.spacedBy(Space.m)) {
             ToolIntro(vm.tool) {
                 if (camera != null) PrimaryButton("Open camera", camera, icon = Ic.CameraAdd)
-                if (camera == null) PrimaryButton("Choose photos", photos, icon = Ic.Picture) else SecondaryButton("Choose photos", photos, icon = Ic.Picture)
-                SecondaryButton("Browse files", files, icon = Ic.FolderOpen)
+                if (camera == null) PrimaryButton("Choose photos", photos, icon = Ic.Picture) else SecondaryButton("Choose photos", photos, icon = Ic.Picture, onTint = true)
+                SecondaryButton("Browse files", files, icon = Ic.FolderOpen, onTint = true)
             }
-            Notice("Choose one or many pictures. They stay on this device, and your originals are never changed.")
+            Box(Modifier.formWidth()) { Notice("Choose one or many pictures. They stay on this device, and your originals are never changed.") }
         }
     }
 }

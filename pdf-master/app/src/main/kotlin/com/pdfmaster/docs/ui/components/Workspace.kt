@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,7 +99,7 @@ fun Workspace(tabs: List<ToolTab>, modifier: Modifier = Modifier, preview: (@Com
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
         when {
             preview == null -> Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.l).widthIn(max = Space.column), Arrangement.spacedBy(Space.m)) { for (t in tabs) TabSection(t, tabs.size > 1) }
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.l).formWidth(), Arrangement.spacedBy(Space.m)) { for (t in tabs) TabSection(t, tabs.size > 1) }
             }
             maxWidth >= 700.dp || maxWidth > maxHeight * 1.2f -> {
                 val side = if (maxWidth >= 1000.dp) 400.dp else 340.dp
@@ -287,8 +288,9 @@ fun PreviewPager(count: Int, ratio: (Int) -> Float, label: (Int) -> String, stat
 fun Pill(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val body: @Composable () -> Unit = { Text(text, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1) }
     val c = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
-    if (onClick == null) Surface(modifier, RoundedCornerShape(50), c, shadowElevation = 2.dp) { body() }
-    else Surface(onClick, modifier, shape = RoundedCornerShape(50), color = c, shadowElevation = 2.dp) { body() }
+    val edge = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    if (onClick == null) Surface(modifier, RoundedCornerShape(50), c, border = edge, shadowElevation = 2.dp) { body() }
+    else Surface(onClick, modifier, shape = RoundedCornerShape(50), color = c, border = edge, shadowElevation = 2.dp) { body() }
 }
 
 @Composable

@@ -1,12 +1,11 @@
 package com.pdfmaster.docs.ui.home
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.gestures.scrollBy
-import com.pdfmaster.docs.ui.files.select
+import androidx.compose.ui.platform.LocalConfiguration
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,9 +27,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +97,7 @@ import com.pdfmaster.docs.ui.files.FileSheet
 import com.pdfmaster.docs.ui.files.FileSort
 import com.pdfmaster.docs.ui.files.FileTab
 import com.pdfmaster.docs.ui.files.FilesViewModel
+import com.pdfmaster.docs.ui.files.select
 import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
@@ -160,6 +162,7 @@ fun HomeScreen(ads: Ads, onOpen: (Uri) -> Unit, vm: HomeViewModel = hiltViewMode
     BackHandler(query.isNotEmpty()) { query = "" }
     val inset = WindowInsets.safeDrawing.asPaddingValues()
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        val rail = LocalConfiguration.current.screenWidthDp.dp >= Space.expanded
         val large = LocalDensity.current.fontScale > 1.25f
         val cells = when {
             maxWidth < 340.dp || (large && maxWidth < Space.expanded) -> GridCells.Fixed(2)
@@ -172,7 +175,7 @@ fun HomeScreen(ads: Ads, onOpen: (Uri) -> Unit, vm: HomeViewModel = hiltViewMode
             contentPadding = PaddingValues(start = side, end = side, top = inset.calculateTopPadding() + Space.xs, bottom = inset.calculateBottomPadding() + Space.xl),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            wide("top") { Greeting { nav.open(SettingsRoute) } }
+            wide("top") { Greeting(rail) { nav.open(SettingsRoute) } }
             wide("search") { SearchBar(query, { query = it }, "Search tools", Modifier.testTag("toolsearch")) }
             if (query.isNotBlank()) {
                 found(query, favourites, nav::tool, vm::toggle)
@@ -263,14 +266,17 @@ private suspend fun LazyGridState.scrollToFamily(c: Category) {
 }
 
 @Composable
-private fun Greeting(onSettings: () -> Unit) = Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-    Image(painterResource(R.drawable.ic_mark), null, Modifier.size(42.dp))
-    Spacer(Modifier.width(10.dp))
+private fun Greeting(rail: Boolean, onSettings: () -> Unit) = Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Beside the navigation rail, which carries the logo and the settings already, the greeting is enough.
+    if (!rail) {
+        Image(painterResource(R.drawable.ic_mark), null, Modifier.size(42.dp))
+        Spacer(Modifier.width(10.dp))
+    }
     Column(Modifier.weight(1f)) {
         Text("PDF Master", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
         Text("${greeting()}. What would you like to do?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    ActionIcon(Ic.Settings, "Settings", onSettings)
+    if (!rail) ActionIcon(Ic.Settings, "Settings", onSettings)
 }
 
 @Composable

@@ -1,6 +1,6 @@
 package com.pdfmaster.docs.ui.editor
 
-import com.pdfmaster.docs.ui.tools.pages
+import androidx.compose.ui.platform.LocalConfiguration
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -95,6 +95,7 @@ import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.ui.tools.DocGate
 import com.pdfmaster.docs.ui.tools.PageRangeField
+import com.pdfmaster.docs.ui.tools.pages
 import com.pdfmaster.docs.ui.tools.pagesOf
 import com.pdfmaster.docs.ui.tools.rememberPdfPicker
 import com.pdfmaster.docs.work.JobQueue
@@ -500,10 +501,12 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.extra.canvas)) {
+            // Short documents and big screens have room for larger pages.
+            val tile = tileSizes[density] * (if (LocalConfiguration.current.screenWidthDp >= 600 || list.size <= 6 && density == 1) 1.35f else 1f)
             val grid = rememberLazyGridState()
             val reorder = rememberReorderableLazyGridState(grid) { from, to -> vm.drag(from.index, to.index) }
             LazyVerticalGrid(
-                GridCells.Adaptive(tileSizes[density]), Modifier.fillMaxSize().testTag("pages"), grid,
+                GridCells.Adaptive(tile), Modifier.fillMaxSize().testTag("pages"), grid,
                 contentPadding = PaddingValues(start = Space.m, end = Space.m, top = Space.m, bottom = 72.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(list.pages, key = { _, p -> p.id }) { i, p ->

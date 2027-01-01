@@ -112,7 +112,7 @@ fun ScannerCamera(vm: ImagesViewModel, photos: () -> Unit, onClose: () -> Unit) 
         CameraView(vm, photos, onClose)
     } else {
         LaunchedEffect(vm.images.size, vm.loading) { if (vm.images.size > before && vm.loading == 0) onClose() }
-        AppScaffold("Scan document", onClose) { p ->
+        AppScaffold("Scan Document", onClose) { p ->
             EmptyState(Ic.Camera, "Camera access is needed to scan", "The camera is only used while this screen is open. You can also turn existing photos into scans.", Modifier.padding(p).padding(top = 48.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.m), horizontalAlignment = Alignment.CenterHorizontally) {
                     PrimaryButton("Allow camera", {

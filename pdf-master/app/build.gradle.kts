@@ -91,6 +91,16 @@ android {
             "org/bouncycastle/pqc/**",
         )
     }
+    // Draws the real screens in many sizes without a device. Pictures: app/build/screens.
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all { t ->
+            t.maxHeapSize = "3g"
+            t.systemProperty("screens", layout.buildDirectory.dir("screens").get().asFile.path)
+            t.systemProperty("documents", rootProject.file("core/engine/src/androidTest/assets").path)
+            for (k in listOf("only", "set")) providers.gradleProperty(k).orNull?.let { v -> t.systemProperty(k, v) }
+        }
+    }
     bundle { language { enableSplit = false } }
     lint {
         abortOnError = true
@@ -132,6 +142,11 @@ dependencies {
     implementation(libs.ads)
     implementation(libs.ump)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.pdfium)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.test)
+    testImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
     androidTestImplementation(libs.androidx.junit)

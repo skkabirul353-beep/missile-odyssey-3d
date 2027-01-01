@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.files
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +128,7 @@ fun FileTile(d: DocumentEntity, repo: DocumentRepository, onOpen: () -> Unit, mo
     }
     Row(Modifier.padding(start = Space.m, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, minLines = if (LocalConfiguration.current.screenWidthDp >= 840) 1 else 2, overflow = TextOverflow.Ellipsis)
             Text(describe(d).substringBeforeLast(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(describe(d).substringAfterLast(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }

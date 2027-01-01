@@ -137,7 +137,7 @@ fun PdfMasterTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable (
         MaterialTheme(
             colorScheme = if (dark) DarkScheme else LightScheme,
             typography = Type,
-            shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(28.dp)),
+            shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(28.dp)),
         ) {
             // Text outside of a Surface would otherwise be black, also on the dark background.
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content)

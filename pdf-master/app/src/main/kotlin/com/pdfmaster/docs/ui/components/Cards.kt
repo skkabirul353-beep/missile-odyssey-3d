@@ -189,7 +189,7 @@ fun RecentFileCard(d: DocumentEntity, repo: DocumentRepository, onOpen: () -> Un
         DocThumb(d, repo, Modifier.size(46.dp, 62.dp))
         Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
-            Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val (facts, date) = describe(d).let { it.substringBeforeLast(" · ") to it.substringAfterLast(" · ") }
             Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -238,14 +238,14 @@ internal fun Centered(content: @Composable () -> Unit) = Box(Modifier.fillMaxSiz
 
 /** A page in a grid, framed in [color] while it is [marked]. The [caption] says what the mark means. */
 @Composable
-fun PdfPageThumbnail(file: File, page: Int, size: SizePt, marked: Boolean, color: Color, caption: String, modifier: Modifier = Modifier) {
+fun PdfPageThumbnail(file: File, page: Int, size: SizePt, marked: Boolean, color: Color, caption: String, modifier: Modifier = Modifier, dim: Boolean = false) {
     val ratio = (size.width / size.height).coerceIn(0.1f, 10f)
     Column(modifier.clip(MaterialTheme.shapes.small), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(0.76f).clip(MaterialTheme.shapes.small).background(if (marked) color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
+            Modifier.fillMaxWidth().aspectRatio(0.76f).clip(MaterialTheme.shapes.small).background(if (marked) color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(if (marked) 2.5.dp else 1.dp, if (marked) color else Color.Transparent, MaterialTheme.shapes.small).padding(9.dp),
             Alignment.Center,
-        ) { PageImage(file, page, Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 0.76f).alpha(if (marked) 1f else 0.7f)) }
+        ) { PageImage(file, page, Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 0.76f).alpha(if (marked || !dim) 1f else 0.6f)) }
         Text(caption, Modifier.padding(vertical = 3.dp), style = MaterialTheme.typography.labelMedium, color = if (marked) color else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }

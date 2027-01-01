@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.tools
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -171,13 +172,13 @@ private fun PageMap(doc: WorkingDoc, sizes: List<SizePt>, hint: String, mark: (I
     val colors = groupColors()
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         LazyVerticalGrid(
-            GridCells.Adaptive(104.dp), Modifier.weight(1f).testTag("pagemap"), contentPadding = PaddingValues(Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s),
+            GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp >= 840) 140.dp else 104.dp), Modifier.weight(1f).testTag("pagemap"), contentPadding = PaddingValues(Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             items(sizes.size, { it }) { i ->
                 val m = mark(i)
                 PdfPageThumbnail(
                     doc.file, i, sizes[i], m != null, m?.let { colors[it % colors.size] } ?: MaterialTheme.colorScheme.outline, caption(i),
-                    Modifier.then(if (onTap != null) Modifier.clickable(onClickLabel = action) { onTap(i) } else Modifier),
+                    Modifier.then(if (onTap != null) Modifier.clickable(onClickLabel = action) { onTap(i) } else Modifier), dim = m == null,
                 )
             }
         }
