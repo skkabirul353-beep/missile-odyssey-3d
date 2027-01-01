@@ -28,11 +28,13 @@ Date: 1 January 2027.
 * Digital signatures become invalid when a document is changed, as with every editor.
 * Interactive form fields become plain page content in pages-per-sheet and booklet output.
 * Compression shrinks pictures only. Documents without large pictures hardly get smaller, and the app says so.
+* Cropping hides the cut parts; they stay inside the file. The app says so on the crop screen.
+* Grayscale puts a neutral layer over the page. The file does not get smaller, and comments and form fields keep their colors.
+* Repair rebuilds the index of a file from what is still there. Pages whose data is gone stay lost.
 * Numbering all pages of a very long document is slow: 1000 pages took 211 seconds on the software emulator.
 
 ## International use
 
 * The interface exists in English only, and its text is not in string resources yet.
-* The unit for custom sizes follows the region of the phone: inches in the US, millimeters elsewhere. It cannot be switched in
-  the settings.
+* The unit for custom sizes follows the region of the phone until another one is chosen in the settings.
 * Accessibility has been designed in but not tested with TalkBack or large text.

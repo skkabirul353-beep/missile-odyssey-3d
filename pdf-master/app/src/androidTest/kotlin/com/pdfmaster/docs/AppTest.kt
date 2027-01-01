@@ -1,5 +1,7 @@
 package com.pdfmaster.docs
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.*
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
@@ -26,6 +28,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.engine.PdfRenderSession
+import com.pdfmaster.docs.ui.Category
 import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -53,14 +56,18 @@ class AppTest : AppTestBase() {
         wait("1 of ")
     }
 
-    @Test fun everyToolOpens() {
+    @Test fun toolsForPagesOpen() = open(Tool.entries.filter { it.category in setOf(Category.CREATE, Category.EDIT) })
+    @Test fun otherToolsOpen() = open(Tool.entries.filter { it.category !in setOf(Category.CREATE, Category.EDIT) })
+
+    private fun open(tools: List<Tool>) {
         val doc = seed("twelve.pdf")
         launch()
-        for (t in Tool.entries) {
+        for (t in tools) {
             openTool(t)
             if (t.takesPdf) {
                 tap(doc.name)
-                val edit = if (t == Tool.ANNOTATE) "editor" else "export"
+                if (t == Tool.SIGN) tap("Cancel") // the signature pad opens at once
+                val edit = when (t) { Tool.ANNOTATE, Tool.SIGN -> "editor"; Tool.PROPERTIES -> "properties"; else -> "export" }
                 ui.waitUntil("${t.title} to open", 90_000) { ui.onAllNodesWithTag(edit).fetchSemanticsNodes().isNotEmpty() }
             } else wait(if (t == Tool.SCAN) "No pages" else t.title)
             backToTools()
@@ -121,12 +128,12 @@ class AppTest : AppTestBase() {
         result()
         ui.onNodeWithTag("done").performClick()
         openTool(Tool.WATERMARK, doc)
-        field("Text", "SAMPLE COPY")
+        field("Watermark text", "SAMPLE COPY")
         export()
         assertTrue(result().any { f -> f.name.contains("watermark") && pages(f).all { it.contains("SAMPLE COPY") } })
         ui.onNodeWithTag("done").performClick()
         openTool(Tool.HEADER, doc)
-        field("Text", "Quarterly report")
+        field("Header text", "Quarterly report")
         export()
         assertTrue(result().any { f -> f.name.contains("header") && pages(f).all { it.contains("Quarterly report") } })
         ui.onNodeWithTag("done").performClick()
@@ -349,11 +356,107 @@ class AppTest : AppTestBase() {
         tap("Rename")
         icon("Actions for Renamed report.pdf")
         tap("Move to trash")
+        wait("Move to trash?")
+        tap("Move to trash")
+        ui.waitUntilDoesNotExist(hasContentDescription("Actions for Renamed report.pdf"), 30_000)
         tap("Trash")
         icon("Actions for Renamed report.pdf")
         tap("Restore")
         wait("Trash is empty")
         assertEquals(null, runBlocking { parts.documents.get(doc.id) }!!.trashedAt)
+    }
+
+    @Test fun homeFindsToolsAndKeepsFavorites() {
+        launch()
+        ui.waitUntilAtLeastOneExists(hasTestTag("home"), 120_000)
+        // Every tool can be reached from here without another screen.
+        for (t in Tool.entries) ui.onNodeWithTag("home").performScrollToNode(hasTestTag("tool_${t.name}"))
+        ui.onNodeWithTag("home").performScrollToIndex(0)
+        ui.onNodeWithTag("toolsearch").performTextReplacement("combine")
+        wait(Tool.MERGE.title)
+        ui.onNodeWithTag("toolsearch").performTextReplacement("qqqq")
+        wait("No tool found")
+        ui.onNodeWithTag("toolsearch").performTextReplacement("")
+        ui.onAllNodes(hasText("Tools") and hasClickAction()).onFirst().performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("tools"), 60_000)
+        val star = hasContentDescription("Add ${Tool.BOOKLET.title} to favorites")
+        val starred = hasContentDescription("Remove ${Tool.BOOKLET.title} from favorites")
+        ui.onNodeWithTag("tools").performScrollToNode(star or starred)
+        if (ui.onAllNodes(star).fetchSemanticsNodes().isNotEmpty()) ui.onNode(star).performClick()
+        ui.waitUntilAtLeastOneExists(starred, 30_000)
+        scenario!!.close()
+        launch()
+        wait("Favorites")
+        ui.onAllNodes(hasText("Tools") and hasClickAction()).onFirst().performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("tools"), 60_000)
+        ui.onNodeWithTag("tools").performScrollToNode(starred)
+        ui.onAllNodes(starred).onFirst().performClick()
+    }
+
+    @Test fun singlePurposePageTools() {
+        val doc = seed("twelve.pdf")
+        launch()
+        openTool(Tool.ROTATE, doc)
+        icon("Page 2")
+        export(); tap("Create")
+        PdfRenderSession.open(app, result().last()).use { v -> assertTrue(v.pageSizes[1].run { width > height } && v.pageSizes[0].run { width < height }) }
+        ui.onNodeWithTag("done").performClick()
+        openTool(Tool.DELETE, doc)
+        icon("Page 1")
+        icon("Page 3")
+        wait("Delete 2 pages")
+        export(); tap("Create")
+        assertTrue(newest().let { pages(it).size == 10 })
+        ui.onNodeWithTag("done").performClick()
+        openTool(Tool.ADD_BLANK, doc)
+        tap("At the start")
+        icon("Page 2")
+        wait("14 pages")
+        export(); tap("Create")
+        assertTrue(pages(newest()).let { it.size == 14 && it[0].isBlank() && it[1].isNotBlank() && it[2].isBlank() })
+    }
+
+    private fun newest(): File { result(); return runBlocking { parts.documents.all.first().filter { it.tool != null }.maxBy { it.createdAt } }.let { File(it.path!!) } }
+
+    @Test fun cropsGraysAndCreatesBlankPages() {
+        val doc = seed("photos.pdf")
+        launch()
+        openTool(Tool.CROP, doc)
+        ui.waitUntilAtLeastOneExists(hasTestTag("crop"), 60_000)
+        val d = ui.onNodeWithTag("crop")
+        d.performTouchInput { swipe(Offset(20.dp.toPx(), 16.dp.toPx()), Offset(width * .4f, height * .3f), 500) }
+        wait("will be cropped")
+        export()
+        val sizes = PdfRenderSession.open(app, File(doc.path!!)).use { it.pageSizes }
+        PdfRenderSession.open(app, newest()).use { v -> v.pageSizes.forEachIndexed { i, s -> assertTrue("$s", s.width < sizes[i].width * .8f && s.height < sizes[i].height * .9f) } }
+        ui.onNodeWithTag("done").performClick()
+        openTool(Tool.GRAYSCALE, doc)
+        export()
+        PdfRenderSession.open(app, newest()).use { v ->
+            val b = Bitmap.createBitmap(120, 160, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+            v.render(0, b, 0, 0, b.width, b.height)
+            for (x in 0 until 120 step 3) for (y in 0 until 160 step 3) b.getPixel(x, y).let { c -> assertTrue(maxOf(Color.red(c), Color.green(c), Color.blue(c)) - minOf(Color.red(c), Color.green(c), Color.blue(c)) < 8) }
+        }
+        ui.onNodeWithTag("done").performClick()
+        openTool(Tool.BLANK)
+        icon("More pages")
+        wait("2 pages")
+        export()
+        assertEquals(2, pages(newest()).size)
+    }
+
+    @Test fun repairsADamagedFile() {
+        val bytes = inst.context.assets.open("twelve.pdf").readBytes()
+        // The end of the file with its index is gone, as after an interrupted copy.
+        val cut = String(bytes, Charsets.ISO_8859_1).lastIndexOf("startxref")
+        val bad = File(parts.storage.share, "test/damaged.pdf").apply { parentFile!!.mkdirs(); writeBytes(bytes.copyOf(cut)) }
+        intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(picked(FileProvider.getUriForFile(app, app.packageName + ".files", bad)))
+        launch()
+        openTool(Tool.REPAIR)
+        tap("Choose a PDF")
+        wait("Damaged or missing")
+        export()
+        assertEquals(12, pages(result().single()).size)
     }
 
     @Test fun informationScreensHaveContent() {

@@ -299,7 +299,7 @@ fun CompressFields(s: CompressionSettings, onChange: (CompressionSettings) -> Un
 
 /** Two bars that compare the size now and afterwards. */
 @Composable
-fun SizeGauge(before: Long, after: Long?, label: String, pending: Boolean = false) {
+fun SizeGauge(before: Long, after: Long?, label: String, pending: Boolean = false, from: String = "Now") {
     val c = MaterialTheme.colorScheme
     val share by animateFloatAsState(if (after == null) 0f else (after / before.toFloat()).coerceIn(0.02f, 1f), label = "size")
 
@@ -310,7 +310,7 @@ fun SizeGauge(before: Long, after: Long?, label: String, pending: Boolean = fals
         Text(value, Modifier.widthIn(min = 64.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        bar("Now", Sizes.format(before), 1f, c.outline)
+        bar(from, Sizes.format(before), 1f, c.outline)
         bar(label, if (pending) "…" else after?.let { (if (label == "Estimated") "≈ " else "") + Sizes.format(it) } ?: "Unknown", share, MaterialTheme.extra.success)
     }
 }
@@ -564,7 +564,7 @@ fun PropertiesScreen(vm: ToolViewModel) = DocGate(vm) { doc, sizes ->
             return@AppScaffold
         }
         Box(Modifier.fillMaxSize().padding(p), Alignment.TopCenter) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(Space.l).widthIn(max = Space.column), Arrangement.spacedBy(Space.m)) {
+            Column(Modifier.testTag("properties").verticalScroll(rememberScrollState()).padding(Space.l).widthIn(max = Space.column), Arrangement.spacedBy(Space.m)) {
                 DocHeader(doc)
                 SettingsCard("File") {
                     FactRow("Size", Sizes.format(entry?.bytes ?: doc.file.length()))

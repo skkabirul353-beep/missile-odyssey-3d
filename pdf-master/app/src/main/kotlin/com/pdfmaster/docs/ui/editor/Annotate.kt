@@ -6,6 +6,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,28 +22,40 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +75,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
@@ -109,6 +126,7 @@ import com.pdfmaster.docs.ui.LocalPdf
 import com.pdfmaster.docs.ui.PageImage
 import com.pdfmaster.docs.ui.PageTiles
 import com.pdfmaster.docs.ui.PdfSessions
+import com.pdfmaster.docs.ui.Tool
 import com.pdfmaster.docs.ui.ToolViewModel
 import com.pdfmaster.docs.ui.UserMessage
 import com.pdfmaster.docs.ui.VisiblePage
@@ -123,9 +141,14 @@ import com.pdfmaster.docs.ui.components.ErrorState
 import com.pdfmaster.docs.ui.components.LabeledAction
 import com.pdfmaster.docs.ui.components.LoadingState
 import com.pdfmaster.docs.ui.components.MessageDialog
+import com.pdfmaster.docs.ui.components.PdfPageThumbnail
+import com.pdfmaster.docs.ui.components.Pill
 import com.pdfmaster.docs.ui.components.PrimaryButton
+import com.pdfmaster.docs.ui.components.SecondaryButton
+import com.pdfmaster.docs.ui.components.SectionHeader
 import com.pdfmaster.docs.ui.components.SliderRow
 import com.pdfmaster.docs.ui.components.TextDialog
+import com.pdfmaster.docs.ui.components.ToggleChip
 import com.pdfmaster.docs.ui.components.ToggleRow
 import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
@@ -158,7 +181,7 @@ import kotlinx.serialization.builtins.serializer
 enum class Pen(val label: String, val icon: ImageVector) {
     SELECT("Move", Ic.Cursor), TEXT("Text", Ic.Text), INK("Pen", Ic.Pen),
     HIGHLIGHT("Highlight", Ic.Highlighter), UNDERLINE("Underline", Ic.Underline), STRIKE("Strike", Ic.Strike),
-    ERASER("Eraser", Ic.Eraser), SIGN("Sign", Ic.Sign), IMAGE("Picture", Ic.Picture), NOTE("Note", Ic.Note),
+    ERASER("Eraser", Ic.Eraser), SIGN("Signature", Ic.Sign), IMAGE("Picture", Ic.Picture), NOTE("Note", Ic.Note),
     RECTANGLE("Rectangle", Ic.Rectangle), ELLIPSE("Circle", Ic.Circle), ARROW("Arrow", Ic.Arrow), LINE("Line", Ic.Line);
 
     val shape: ShapeKind? get() = when (this) { RECTANGLE -> ShapeKind.RECTANGLE; ELLIPSE -> ShapeKind.ELLIPSE; ARROW -> ShapeKind.ARROW; LINE -> ShapeKind.LINE; else -> null }
@@ -361,15 +384,15 @@ class AnnotateViewModel @Inject constructor(
 fun AnnotateScreen(tool: ToolViewModel, fromProject: Boolean, vm: AnnotateViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     vm.failure?.let { f ->
-        AppScaffold("Annotate", nav::back) { p ->
+        AppScaffold(tool.tool.title, nav::back) { p ->
             ErrorState(UserMessage("This project can’t be opened", f.body), Modifier.padding(p)) { PrimaryButton("Delete project", { vm.discard(); nav.back() }) }
         }
         return
     }
     val file = vm.file
     when {
-        file != null -> Editor(vm, file)
-        fromProject -> AppScaffold("Annotate", nav::back) { p -> LoadingState("Opening project…", Modifier.padding(p)) }
+        file != null -> Editor(vm, file, tool.tool)
+        fromProject -> AppScaffold(tool.tool.title, nav::back) { p -> LoadingState("Opening project…", Modifier.padding(p)) }
         else -> DocGate(tool, { it.annotate || it.modify }) { doc, sizes ->
             LaunchedEffect(doc) { vm.start(doc, sizes) }
             LoadingState()
@@ -378,15 +401,19 @@ fun AnnotateScreen(tool: ToolViewModel, fromProject: Boolean, vm: AnnotateViewMo
 }
 
 @Composable
-private fun Editor(vm: AnnotateViewModel, file: File) {
+private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
     val nav = LocalNavigator.current
     var dialog by rememberSaveable { mutableStateOf("") }
     var at by remember { mutableStateOf(PointPt(0f, 0f)) }
     var panel by rememberSaveable { mutableStateOf(false) }
     var thumbs by rememberSaveable { mutableStateOf(false) }
+    var more by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val signing = rememberSaveable { mutableStateOf(tool == Tool.SIGN) }
+    LaunchedEffect(Unit) { if (signing.value) { signing.value = false; if (vm.isEmpty) dialog = "sign" } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::addPicture) }
     val cur = vm.current
-    BackHandler(vm.selected != null || vm.pen != Pen.SELECT) { vm.selected = null; vm.pen = Pen.SELECT }
+    BackHandler(more || vm.selected != null || vm.pen != Pen.SELECT) { if (more) more = false else { vm.selected = null; vm.pen = Pen.SELECT } }
     vm.message?.let { MessageDialog(it) { vm.message = null } }
     when (dialog) {
         "text" -> TextDialog("Add text", "Text", "", "Add", { t ->
@@ -411,54 +438,110 @@ private fun Editor(vm: AnnotateViewModel, file: File) {
         }, confirmButton = { TextButton({ dialog = "" }) { Text("OK") } })
     }
 
+    fun choose(p: Pen) {
+        vm.selected = null
+        more = false
+        when (p) {
+            Pen.SIGN -> dialog = "sign"
+            Pen.IMAGE -> pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            else -> vm.pen = p
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val styled = cur != null || vm.pen.hasStyle
     AppScaffold(
-        "Annotate", nav::back, "Saved automatically",
+        tool.title, nav::back, "Saved automatically",
         actions = {
             ActionIcon(Ic.Undo, "Undo", vm::undo, vm.history.canUndo)
             ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)
-            ActionIcon(Ic.Close, "Discard changes", { dialog = "discard" }, !vm.isEmpty)
-            TextButton({ dialog = "name" }, enabled = !vm.isEmpty && !vm.busy, modifier = Modifier.testTag("export")) { Text("Save") }
-        },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
-                Column(Modifier.navigationBarsPadding()) {
-                    if (thumbs) PageStrip(vm, file)
-                    if (cur != null) SelectionPanel(vm, cur, panel, { panel = !panel }) { dialog = "edit" }
-                    else if (panel && vm.pen.hasStyle) StylePanel(vm)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.xs)) {
-                        LabeledAction(Ic.Pages, "Pages", { thumbs = !thumbs }, selected = thumbs)
-                        if (vm.pen.hasStyle && cur == null) LabeledAction(Ic.Tune, "Style", { panel = !panel }, selected = panel)
-                        for (p in Pen.entries) LabeledAction(p.icon, p.label, {
-                            vm.selected = null
-                            when (p) {
-                                Pen.SIGN -> dialog = "sign"
-                                Pen.IMAGE -> pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                else -> vm.pen = p
-                            }
-                        }, selected = vm.pen == p && cur == null)
-                    }
+            Box {
+                ActionIcon(Ic.More, "More", { menu = true })
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Discard changes") }, { menu = false; dialog = "discard" }, enabled = !vm.isEmpty, leadingIcon = { Icon(Ic.Delete, null) })
+                    DropdownMenuItem({ Text("About this editor") }, { menu = false; dialog = "about" }, leadingIcon = { Icon(Ic.Info, null) })
                 }
             }
+            Button({ dialog = "name" }, Modifier.padding(end = Space.s).testTag("export"), enabled = !vm.isEmpty && !vm.busy, contentPadding = PaddingValues(horizontal = 18.dp)) { Text("Save") }
         },
     ) { p ->
-        Box(Modifier.fillMaxSize().padding(p)) {
+        @Composable
+        fun canvas(modifier: Modifier, strip: Boolean) = Box(modifier) {
             EditCanvas(vm, file) { kind, x, y -> at = PointPt(x, y); dialog = kind }
             val hint = when {
                 vm.pen == Pen.TEXT -> "Tap where the text should start"
                 vm.pen == Pen.NOTE -> "Tap to place a comment"
                 vm.pen.markup != null && vm.pageText?.text?.any { it.isLetterOrDigit() } == false -> "No text on this page. Drag to mark an area."
                 vm.pen.markup != null -> "Drag across the text"
+                vm.pen.shape != null -> "Drag to draw"
                 vm.pen == Pen.ERASER -> "Touch anything you added to remove it"
                 else -> null
             }
-            if (hint != null) Surface(Modifier.align(Alignment.TopCenter).padding(Space.s), RoundedCornerShape(50), MaterialTheme.colorScheme.inverseSurface.copy(alpha = .9f)) {
-                Text(hint, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
-            }
-            Surface(Modifier.align(Alignment.BottomCenter).padding(Space.s), RoundedCornerShape(50), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+            AnimatedVisibility(hint != null && cur == null, Modifier.align(Alignment.TopCenter).padding(Space.s), fadeIn(), fadeOut()) { Pill(hint.orEmpty()) }
+            Surface(Modifier.align(Alignment.BottomCenter).padding(Space.s), RoundedCornerShape(50), colors.surfaceContainer.copy(alpha = 0.95f), shadowElevation = 3.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ActionIcon(Ic.ChevronLeft, "Previous page", { vm.open(vm.page - 1) }, vm.page > 0)
-                    Text("${vm.page + 1} / ${vm.sizes.size}", Modifier.clickable { dialog = "about" }, style = MaterialTheme.typography.labelLarge)
+                    val label = Modifier.clip(RoundedCornerShape(50)).then(if (strip) Modifier.clickable(onClickLabel = if (thumbs) "Hide pages" else "Show pages") { thumbs = !thumbs } else Modifier)
+                    Text("${vm.page + 1} / ${vm.sizes.size}", label.padding(horizontal = Space.m, vertical = Space.m), style = MaterialTheme.typography.labelLarge)
                     ActionIcon(Ic.ChevronRight, "Next page", { vm.open(vm.page + 1) }, vm.page < vm.sizes.lastIndex)
+                }
+            }
+        }
+
+        @Composable
+        fun controls() {
+            if (cur != null) SelectionPanel(vm, cur, panel, { panel = !panel }) { dialog = "edit" }
+            else if (vm.pen.hasStyle) StyleStrip(vm, panel) { panel = !panel }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(p)) {
+            val landscape = maxWidth > maxHeight * 1.1f
+            val wide = maxWidth >= 840.dp
+            if (landscape || maxWidth >= 700.dp) Row {
+                // All tools in reach of the left hand, settings on the right where there is room.
+                Surface(Modifier.fillMaxHeight(), color = colors.surfaceContainer) {
+                    LazyVerticalGrid(GridCells.Fixed(if (wide) 2 else 1), Modifier.width(if (wide) 160.dp else 84.dp).fillMaxHeight(), contentPadding = PaddingValues(Space.s), verticalArrangement = Arrangement.spacedBy(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(Pen.entries.size) { i -> val t = Pen.entries[i]; LabeledAction(t.icon, t.label, { choose(t) }, selected = vm.pen == t && cur == null, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+                VerticalDivider(color = colors.outlineVariant)
+                canvas(Modifier.weight(1f).fillMaxHeight(), false)
+                if (wide || styled) {
+                    VerticalDivider(color = colors.outlineVariant)
+                    Surface(Modifier.width(if (wide) 308.dp else 260.dp).fillMaxHeight(), color = colors.surfaceContainer) {
+                        if (styled) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Space.m)) {
+                            SectionHeader(if (cur != null) "Selected" else vm.pen.label, Modifier.padding(horizontal = Space.l))
+                            if (cur != null) SelectionPanel(vm, cur, true, null) { dialog = "edit" } else StylePanel(vm)
+                        } else Column {
+                            SectionHeader("Pages", Modifier.padding(Space.l))
+                            val grid = rememberLazyGridState(vm.page)
+                            LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), grid, PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                                items(vm.sizes.size) { i ->
+                                    PdfPageThumbnail(file, i, vm.sizes[i], i == vm.page, colors.primary, if (vm.overlays[i].isNullOrEmpty()) "${i + 1}" else "${i + 1} · edited", Modifier.clickable { vm.open(i) })
+                                }
+                            }
+                        }
+                    }
+                }
+            } else Column {
+                canvas(Modifier.weight(1f).fillMaxWidth(), true)
+                Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), shadowElevation = 8.dp) {
+                    Column(Modifier.animateContentSize()) {
+                        if (thumbs) PageStrip(vm, file)
+                        if (more) Column(Modifier.padding(Space.m), Arrangement.spacedBy(Space.xs)) {
+                            for (row in Pen.entries.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                for (t in row) LabeledAction(t.icon, t.label, { choose(t) }, selected = vm.pen == t && cur == null, modifier = Modifier.weight(1f))
+                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        } else {
+                            controls()
+                            Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs, vertical = 2.dp)) {
+                                for (t in dock) LabeledAction(t.icon, t.label, { choose(t) }, selected = vm.pen == t && cur == null, modifier = Modifier.weight(1f).widthIn(min = 0.dp))
+                                // A tool from the full list stays visible here while it is in use.
+                                val other = vm.pen.takeIf { it !in dock && cur == null }
+                                LabeledAction(other?.icon ?: Ic.MoreTools, other?.label ?: "All tools", { more = true }, selected = other != null, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        if (more) SecondaryButton("Close", { more = false }, Modifier.align(Alignment.CenterHorizontally).padding(bottom = Space.s))
+                    }
                 }
             }
         }
@@ -487,6 +570,19 @@ private fun PageStrip(vm: AnnotateViewModel, file: File) {
     }
 }
 
+private val dock = listOf(Pen.SELECT, Pen.TEXT, Pen.INK, Pen.HIGHLIGHT, Pen.ERASER)
+
+/** Colors in reach while drawing; everything else opens from here. */
+@Composable
+private fun StyleStrip(vm: AnnotateViewModel, open: Boolean, onToggle: () -> Unit) = Column(Modifier.padding(top = Space.xs)) {
+    if (open) StylePanel(vm) else Row(Modifier.padding(start = Space.m), verticalAlignment = Alignment.CenterVertically) {
+        val color = if (vm.pen == Pen.TEXT) vm.textStyle.color else vm.styleOf(vm.pen).color
+        ColorRow(color, { c -> if (vm.pen == Pen.TEXT) vm.textStyle = vm.textStyle.copy(color = c) else vm.setStyle(vm.pen, vm.styleOf(vm.pen).copy(color = c)) }, Modifier.weight(1f), 28.dp)
+        ActionIcon(Ic.Tune, "Style", onToggle)
+    }
+    if (open) SecondaryButton("Close", onToggle, Modifier.align(Alignment.CenterHorizontally))
+}
+
 private fun alphaOf(c: Int) = ((c ushr 24) and 0xFF) / 255f
 private fun withAlpha(c: Int, a: Float) = (c and 0xFFFFFF) or ((a * 255).roundToInt().coerceIn(0, 255) shl 24)
 
@@ -507,18 +603,18 @@ private fun TextStyleControls(e: TextElement, onChange: (TextElement) -> Unit) =
     ColorRow(e.color, { onChange(e.copy(color = it)) })
     ChoiceRow(FontChoice.entries, e.font, { it.label }, { onChange(e.copy(font = it)) })
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        ChoiceChip("Bold", e.bold) { onChange(e.copy(bold = !e.bold)) }
-        ChoiceChip("Italic", e.italic) { onChange(e.copy(italic = !e.italic)) }
+        ToggleChip("Bold", e.bold) { onChange(e.copy(bold = it)) }
+        ToggleChip("Italic", e.italic) { onChange(e.copy(italic = it)) }
         for (a in HAlign.entries) ChoiceChip(a.label, e.align == a) { onChange(e.copy(align = a)) }
     }
     SliderRow("Font size", e.fontSize, 6f..96f, { onChange(e.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
 }
 
 @Composable
-private fun SelectionPanel(vm: AnnotateViewModel, e: OverlayElement, open: Boolean, onToggle: () -> Unit, onEdit: () -> Unit) = Column(Modifier.padding(horizontal = Space.m).widthIn(max = Space.column)) {
-    Row {
+private fun SelectionPanel(vm: AnnotateViewModel, e: OverlayElement, open: Boolean, onToggle: (() -> Unit)?, onEdit: () -> Unit) = Column(Modifier.padding(horizontal = Space.m).widthIn(max = Space.column)) {
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
         if (e is TextElement || e is NoteElement) LabeledAction(Ic.Edit, "Edit", onEdit)
-        LabeledAction(Ic.Tune, "Style", onToggle, selected = open)
+        if (onToggle != null) LabeledAction(Ic.Tune, "Style", onToggle, selected = open)
         LabeledAction(Ic.Copy, "Duplicate", vm::duplicateSelected)
         LabeledAction(Ic.Delete, "Delete", vm::deleteSelected)
         LabeledAction(Ic.Close, "Done", { vm.selected = null })
@@ -597,7 +693,7 @@ private fun EditCanvas(vm: AnnotateViewModel, file: File, onPlace: (String, Floa
     }
 
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.extra.canvas).clipToBounds().testTag("editor").onSizeChanged { view.resize(it, density) }
+        Modifier.fillMaxSize().background(MaterialTheme.extra.canvas).clipToBounds().testTag("editor").onSizeChanged { view.resize(it, density, 0f, with(density) { 64.dp.toPx() }) }
             .semantics { contentDescription = "Page ${vm.page + 1}, ${vm.elements.size} annotations" }
             .pointerInput(view, vm.pen) {
                 val reach = 22.dp.toPx()
@@ -778,7 +874,7 @@ private fun SignatureDialog(vm: AnnotateViewModel, onDone: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                 Box(
-                    Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)).testTag("signature")
+                    Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)).testTag("signature")
                         .semantics { contentDescription = "Area to draw your signature" }.pointerInput(Unit) {
                             awaitEachGesture {
                                 val d = awaitFirstDown()

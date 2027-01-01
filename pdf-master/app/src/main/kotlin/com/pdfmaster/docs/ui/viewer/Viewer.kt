@@ -1,5 +1,7 @@
 package com.pdfmaster.docs.ui.viewer
 
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.animateDpAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.WindowManager
@@ -10,6 +12,10 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,19 +31,23 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -46,12 +56,12 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -59,6 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +93,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -97,6 +109,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -118,7 +131,6 @@ import com.pdfmaster.docs.data.WorkingDoc
 import com.pdfmaster.docs.ui.Errors
 import com.pdfmaster.docs.ui.LocalNavigator
 import com.pdfmaster.docs.ui.LocalPdf
-import com.pdfmaster.docs.ui.PageImage
 import com.pdfmaster.docs.ui.PageTiles
 import com.pdfmaster.docs.ui.PdfSessions
 import com.pdfmaster.docs.ui.Tool
@@ -127,12 +139,16 @@ import com.pdfmaster.docs.ui.VisiblePage
 import com.pdfmaster.docs.ui.bucket
 import com.pdfmaster.docs.ui.components.ActionIcon
 import com.pdfmaster.docs.ui.components.AppScaffold
+import com.pdfmaster.docs.ui.components.ChoiceChip
 import com.pdfmaster.docs.ui.components.ErrorState
 import com.pdfmaster.docs.ui.components.LabeledAction
 import com.pdfmaster.docs.ui.components.LoadingState
 import com.pdfmaster.docs.ui.components.PasswordDialog
+import com.pdfmaster.docs.ui.components.PdfPageThumbnail
+import com.pdfmaster.docs.ui.components.Pill
 import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.TextDialog
+import com.pdfmaster.docs.ui.files.ToolPicker
 import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
@@ -166,6 +182,10 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
     private val maxW = sizes.maxOfOrNull { it.width } ?: 1f
     private val maxH = sizes.maxOfOrNull { it.height } ?: 1f
     private var density = 1f
+    /** Space at the edges that floating bars may cover. Pages come to rest between them. */
+    private var top = 0f
+    private var bottom = 0f
+    private val room get() = (size.height - top - bottom).coerceAtLeast(1f)
     private var pendingPage = 0
     private var pendingFraction = 0f
 
@@ -177,8 +197,10 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         extent = if (horizontal) Size(at, maxH) else Size(maxW, at)
     }
 
-    fun resize(s: IntSize, d: Density) {
-        if (s == size || s == IntSize.Zero) return
+    fun resize(s: IntSize, d: Density, above: Float = 0f, below: Float = 0f) {
+        if (s == IntSize.Zero || s == size && above == top && below == bottom) return
+        top = above
+        bottom = below
         density = d.density
         val first = size == IntSize.Zero
         val page = if (first) pendingPage else currentPage
@@ -191,7 +213,7 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
     }
 
     private fun widthScale() = size.width / (if (horizontal) sizes[currentPage].width else maxW)
-    private fun pageScale(p: Int = currentPage) = sizes.getOrNull(p)?.let { min(size.width / it.width, size.height / it.height) * 0.98f } ?: 1f
+    private fun pageScale(p: Int = currentPage) = sizes.getOrNull(p)?.let { min(size.width / it.width, room / it.height) * 0.98f } ?: 1f
     private fun minScale() = min(widthScale(), pageScale()) * 0.5f
     private fun maxScale() = max(widthScale() * 8f, density * 160f / 72f * 4f)
 
@@ -233,7 +255,7 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         val h = extent.height * s
         return Offset(
             if (w <= size.width) (size.width - w) / 2 else o.x.coerceIn(size.width - w, 0f),
-            if (h <= size.height) (size.height - h) / 2 else o.y.coerceIn(size.height - h, 0f),
+            if (h <= room) top + (room - h) / 2 else o.y.coerceIn(size.height - bottom - h, top),
         )
     }
 
@@ -253,8 +275,8 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         if (size == IntSize.Zero) { restore(page); return }
         val p = page.coerceIn(0, max(0, sizes.size - 1))
         offset = clamp(
-            if (horizontal) Offset(-(starts[p] + sizes[p].width / 2) * scale + size.width / 2f, -((maxH - sizes[p].height) / 2 + y) * scale + if (y > 0) size.height / 3f else 0f)
-            else Offset(offset.x, -(starts[p] + y) * scale + if (y > 0) size.height / 3f else GAP * scale),
+            if (horizontal) Offset(-(starts[p] + sizes[p].width / 2) * scale + size.width / 2f, -((maxH - sizes[p].height) / 2 + y) * scale + if (y > 0) size.height / 3f else top)
+            else Offset(offset.x, -(starts[p] + y) * scale + if (y > 0) size.height / 3f else top + GAP * scale),
         )
     }
 
@@ -453,65 +475,90 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
         return
     }
     val context = LocalContext.current
+    val bars = rememberBarState()
     var full by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var side by rememberSaveable { mutableStateOf(true) }
     var sheet by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    var fit by remember { mutableStateOf(false) }
     val page = view.currentPage
+    val shown = !full && (bars.shown || searchOpen || vm.selection != null)
     LaunchedEffect(page, view.horizontal) { vm.keep(page, view.horizontal) }
     FullscreenEffect(full)
-    BackHandler(full) { full = false }
+    BackHandler(full) { full = false; bars.shown = true }
     BackHandler(vm.selection != null) { vm.selection = null }
     BackHandler(searchOpen) { searchOpen = false; vm.endSearch() }
+    val density = LocalDensity.current
+    val above = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
+    val below = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val colors = MaterialTheme.colorScheme
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.extra.canvas)) {
-        AnimatedVisibility(!full) {
-            if (searchOpen) SearchBar(vm, view) { searchOpen = false; vm.endSearch() }
-            else AppBar(doc.name, nav::back) {
-                ActionIcon(Ic.Search, "Search", { searchOpen = true })
-                ActionIcon(Ic.Share, "Share", { nav.share(listOf(doc.docId)) })
-                Box {
-                    ActionIcon(Ic.More, "More", { menu = true })
-                    DropdownMenu(menu, { menu = false }) {
-                        @Composable
-                        fun item(t: String, icon: androidx.compose.ui.graphics.vector.ImageVector, f: () -> Unit) =
-                            DropdownMenuItem({ Text(t) }, { menu = false; f() }, leadingIcon = { Icon(icon, null) })
-                        item("Fit width", Ic.SwapHoriz) { view.fit(Fit.WIDTH) }
-                        item("Fit page", Ic.FitPage) { view.fit(Fit.PAGE) }
-                        item("Actual size", Ic.Fullscreen) { view.fit(Fit.ACTUAL) }
-                        item(if (view.horizontal) "Scroll vertically" else "Read page by page", if (view.horizontal) Ic.SwapVert else Ic.SwapHoriz) { view.flip(!view.horizontal) }
-                        item("Full screen", Ic.Fullscreen) { full = true }
-                        item("Go to page", Ic.ChevronDown) { sheet = "goto" }
-                        if (vm.outline.isNotEmpty()) item("Contents", Ic.Contents) { sheet = "toc" }
-                    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.extra.canvas)) {
+        val wide = maxWidth >= Space.expanded && maxHeight >= 480.dp
+        Row {
+            AnimatedVisibility(wide && side && !full) {
+                Row {
+                    SidePane(vm, doc, view, page, Modifier.width(212.dp).fillMaxHeight().background(colors.surfaceContainer).padding(top = above))
+                    VerticalDivider(color = colors.outlineVariant)
                 }
             }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            PageArea(vm, doc, view) { full = !full }
-            Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = Space.m), RoundedCornerShape(50), MaterialTheme.colorScheme.inverseSurface.copy(alpha = .85f)) {
-                Text("${page + 1} / ${view.sizes.size}", Modifier.clickable { sheet = "goto" }.padding(horizontal = 14.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
-            }
-            vm.selection?.let { s ->
-                Surface(Modifier.align(Alignment.TopCenter).padding(Space.m), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
-                    Row(Modifier.padding(start = Space.l), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${s.range.last - s.range.first + 1} characters", color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
-                        if (doc.permissions.extract) ActionIcon(Ic.Copy, "Copy text", {
-                            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Text", s.text.text.substring(s.range).replace("\r\n", "\n")))
-                            vm.selection = null
-                        }, tint = MaterialTheme.colorScheme.inverseOnSurface) else Text("  Copying isn’t allowed by the author", color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelSmall)
-                        ActionIcon(Ic.Close, "End selection", { vm.selection = null }, tint = MaterialTheme.colorScheme.inverseOnSurface)
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                PageArea(vm, doc, view, if (full) 0.dp else above + BAR, if (full) 0.dp else below + DOCK, bars::scrolled) { if (full) { full = false; bars.shown = true } else bars.shown = !bars.shown }
+                if (!full) Box(Modifier.fillMaxWidth().height(above).background(MaterialTheme.extra.canvas.copy(alpha = 0.9f)))
+                androidx.compose.animation.AnimatedVisibility(shown, Modifier.align(Alignment.TopCenter), slideInVertically { -it } + fadeIn(), slideOutVertically { -it } + fadeOut()) {
+                    if (searchOpen) FindBar(vm, view) { searchOpen = false; vm.endSearch() }
+                    else AppBar(doc.name, nav::back) {
+                        ActionIcon(Ic.Search, "Search", { searchOpen = true })
+                        ActionIcon(Ic.Share, "Share", { nav.share(listOf(doc.docId)) })
+                        Box {
+                            ActionIcon(Ic.More, "More", { menu = true })
+                            DropdownMenu(menu, { menu = false }) {
+                                @Composable
+                                fun item(t: String, icon: ImageVector, f: () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; f() }, leadingIcon = { Icon(icon, null) })
+                                item("Go to page", Ic.Range) { sheet = "goto" }
+                                if (vm.outline.isNotEmpty()) item("Contents", Ic.Contents) { sheet = "toc" }
+                                item("Full screen", Ic.Fullscreen) { full = true }
+                                item("Document properties", Ic.Properties) { nav.tool(Tool.PROPERTIES, doc.docId) }
+                            }
+                        }
                     }
                 }
-            }
-        }
-        AnimatedVisibility(!full) {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = Space.s), Arrangement.SpaceAround) {
-                    LabeledAction(Ic.Grid, "Pages", { sheet = "pages" })
-                    LabeledAction(Ic.Annotate, "Annotate", { nav.tool(Tool.ANNOTATE, doc.docId) })
-                    LabeledAction(Ic.Organize, "Organize", { nav.tool(Tool.ORGANIZE, doc.docId) })
-                    LabeledAction(Ic.More, "All tools", { sheet = "tools" })
+                val lift by animateDpAsState(if (shown) below + DOCK else below, label = "pill")
+                Pill("${page + 1} / ${view.sizes.size}", Modifier.align(Alignment.BottomCenter).padding(bottom = lift + Space.s)) { sheet = "goto" }
+                androidx.compose.animation.AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) {
+                    Surface(color = colors.surfaceContainer, shadowElevation = 8.dp) {
+                        Row(Modifier.fillMaxWidth().padding(bottom = below).height(DOCK).horizontalScroll(rememberScrollState()).padding(horizontal = Space.xs), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                            LabeledAction(Ic.Pages, "Pages", { if (wide) side = !side else sheet = "pages" }, selected = wide && side)
+                            Box {
+                                LabeledAction(Ic.FitWidth, "View", { fit = true })
+                                DropdownMenu(fit, { fit = false }) {
+                                    @Composable
+                                    fun item(t: String, icon: ImageVector, f: () -> Unit) = DropdownMenuItem({ Text(t) }, { fit = false; f() }, leadingIcon = { Icon(icon, null) })
+                                    item("Fit width", Ic.FitWidth) { view.fit(Fit.WIDTH) }
+                                    item("Fit page", Ic.FitPage) { view.fit(Fit.PAGE) }
+                                    item("Actual size", Ic.ActualSize) { view.fit(Fit.ACTUAL) }
+                                    HorizontalDivider()
+                                    item(if (view.horizontal) "Scroll vertically" else "Read page by page", if (view.horizontal) Ic.SwapVert else Ic.SwapHoriz) { view.flip(!view.horizontal) }
+                                }
+                            }
+                            LabeledAction(Ic.Annotate, "Annotate", { nav.tool(Tool.ANNOTATE, doc.docId) })
+                            LabeledAction(Ic.Organize, "Organize", { nav.tool(Tool.ORGANIZE, doc.docId) })
+                            LabeledAction(Ic.MoreTools, "All tools", { sheet = "tools" })
+                        }
+                    }
+                }
+                vm.selection?.let { s ->
+                    Surface(Modifier.align(Alignment.TopCenter).padding(top = above + BAR + Space.s), MaterialTheme.shapes.medium, colors.inverseSurface, shadowElevation = 6.dp) {
+                        Row(Modifier.padding(start = Space.l), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${s.range.last - s.range.first + 1} characters", color = colors.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
+                            if (doc.permissions.extract) ActionIcon(Ic.Copy, "Copy text", {
+                                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Text", s.text.text.substring(s.range).replace("\r\n", "\n")))
+                                vm.selection = null
+                            }, tint = colors.inverseOnSurface) else Text("  Copying isn’t allowed by the author", color = colors.inverseOnSurface, style = MaterialTheme.typography.labelSmall)
+                            ActionIcon(Ic.Close, "End selection", { vm.selection = null }, tint = colors.inverseOnSurface)
+                        }
+                    }
                 }
             }
         }
@@ -520,39 +567,61 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
         "goto" -> TextDialog("Go to page", "Page", "", "Go", { view.goTo(it.toInt() - 1); sheet = "" }, { sheet = "" }, number = true, validate = { t ->
             if (t.toIntOrNull()?.let { it in 1..view.sizes.size } == true) null else "Enter a number from 1 to ${view.sizes.size}"
         })
-        "pages" -> ModalBottomSheet({ sheet = "" }) {
-            val grid = rememberLazyGridState(page)
-            LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxWidth(), grid, PaddingValues(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-                items(view.sizes.size) { i ->
-                    Column(Modifier.clickable { view.goTo(i); sheet = "" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        PageImage(doc.file, i, Modifier.fillMaxWidth().aspectRatio(view.sizes[i].run { width / height }.coerceIn(.3f, 3f)).border(if (i == page) 3.dp else 1.dp, if (i == page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
-                        Text("${i + 1}", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
+        "pages" -> ModalBottomSheet({ sheet = "" }) { Thumbnails(doc, view, page, 104.dp, Modifier.fillMaxWidth()) { view.goTo(it); sheet = "" } }
+        "toc" -> ModalBottomSheet({ sheet = "" }) { Contents(vm.outline, Modifier.padding(bottom = Space.xl)) { view.goTo(it); sheet = "" } }
+        "tools" -> ModalBottomSheet({ sheet = "" }) { ToolPicker { t -> sheet = ""; nav.tool(t, doc.docId) } }
+    }
+}
+
+private val BAR = 56.dp
+private val DOCK = 64.dp
+
+/** Bars leave while reading on and return when scrolling back. They stay for people who use a screen reader. */
+@Stable
+private class BarState(private val always: () -> Boolean) {
+    var shown by mutableStateOf(true)
+    private var sum = 0f
+    fun scrolled(dy: Float) {
+        if (dy == 0f || always()) return
+        sum = if (sum * dy < 0) dy else sum + dy
+        if (sum < -60f) shown = false else if (sum > 120f) shown = true
+    }
+}
+
+@Composable
+private fun rememberBarState(): BarState {
+    val manager = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    return remember { BarState { manager?.isTouchExplorationEnabled == true } }
+}
+
+@Composable
+private fun SidePane(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, page: Int, modifier: Modifier) = Column(modifier) {
+    var toc by rememberSaveable { mutableStateOf(false) }
+    if (vm.outline.isNotEmpty()) Row(Modifier.padding(Space.s), Arrangement.spacedBy(Space.s)) {
+        ChoiceChip("Pages", !toc) { toc = false }
+        ChoiceChip("Contents", toc) { toc = true }
+    }
+    if (toc && vm.outline.isNotEmpty()) Contents(vm.outline, Modifier.fillMaxSize(), view::goTo) else Thumbnails(doc, view, page, 120.dp, Modifier.fillMaxSize(), view::goTo)
+}
+
+@Composable
+private fun Thumbnails(doc: WorkingDoc, view: Viewport, page: Int, width: Dp, modifier: Modifier, onPage: (Int) -> Unit) {
+    val grid = rememberLazyGridState(page)
+    // Follows the reader, but doesn't move while the page is in sight anyway.
+    LaunchedEffect(page) { if (grid.layoutInfo.visibleItemsInfo.let { v -> v.isNotEmpty() && v.none { it.index == page } }) grid.scrollToItem(page) }
+    LazyVerticalGrid(GridCells.Adaptive(width), modifier, grid, PaddingValues(Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        items(view.sizes.size) { i ->
+            PdfPageThumbnail(doc.file, i, view.sizes[i], i == page, MaterialTheme.colorScheme.primary, "${i + 1}", Modifier.semantics { contentDescription = "Go to page ${i + 1}" }.clickable { onPage(i) })
         }
-        "toc" -> ModalBottomSheet({ sheet = "" }) {
-            LazyColumn(Modifier.padding(bottom = Space.xl)) {
-                items(vm.outline) { o ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = Space.touch).clickable(o.page >= 0) { view.goTo(o.page); sheet = "" }.padding(start = Space.l + Space.l * o.depth.coerceAtMost(5), end = Space.l), verticalAlignment = Alignment.CenterVertically) {
-                        Text(o.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (o.page >= 0) Text("${o.page + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-        "tools" -> ModalBottomSheet({ sheet = "" }) {
-            LazyColumn(Modifier.padding(bottom = Space.xl)) {
-                items(Tool.entries.filter { it.takesPdf } + listOf(Tool.MERGE)) { t ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { sheet = ""; nav.tool(t, doc.docId) }.padding(horizontal = Space.l), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
-                        Icon(t.icon, null, tint = MaterialTheme.colorScheme.primary)
-                        Column {
-                            Text(t.title, style = MaterialTheme.typography.titleSmall)
-                            Text(t.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
+    }
+}
+
+@Composable
+private fun Contents(outline: List<OutlineEntry>, modifier: Modifier, onPage: (Int) -> Unit) = LazyColumn(modifier) {
+    items(outline) { o ->
+        Row(Modifier.fillMaxWidth().heightIn(min = Space.touch).clickable(o.page >= 0) { onPage(o.page) }.padding(start = Space.l + Space.l * o.depth.coerceAtMost(5), end = Space.l), verticalAlignment = Alignment.CenterVertically) {
+            Text(o.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (o.page >= 0) Text("${o.page + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -561,12 +630,12 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
 @Composable
 private fun AppBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) = androidx.compose.material3.TopAppBar(
     { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
-    navigationIcon = { ActionIcon(Ic.Back, "Back", onBack) }, actions = { actions() },
+    navigationIcon = { ActionIcon(Ic.Back, "Back", onBack) }, actions = { actions() }, expandedHeight = BAR,
     colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
 )
 
 @Composable
-private fun SearchBar(vm: ViewerViewModel, view: Viewport, onClose: () -> Unit) {
+private fun FindBar(vm: ViewerViewModel, view: Viewport, onClose: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -609,13 +678,16 @@ private fun FullscreenEffect(on: Boolean) {
 }
 
 @Composable
-private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, onTap: () -> Unit) {
+private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, above: Dp, below: Dp, onScroll: (Float) -> Unit, onTap: () -> Unit) {
     val pdf = LocalPdf.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val tiles = remember(doc.file) { PageTiles(pdf, doc.file) }
     val hitRects = remember { androidx.compose.runtime.mutableStateMapOf<Int, List<Pair<Hit, List<RectPt>>>>() }
     var motion by remember { mutableStateOf<Job?>(null) }
+    var extent by remember { mutableStateOf(IntSize.Zero) }
+    val tap by rememberUpdatedState(onTap)
+    LaunchedEffect(view, extent, above, below) { with(density) { view.resize(extent, this, above.toPx(), below.toPx()) } }
     LaunchedEffect(tiles, view) {
         snapshotFlow { Triple(view.visible, view.size, view.scale) }.collectLatest { (v, s, _) ->
             if (v.isEmpty()) return@collectLatest
@@ -642,7 +714,7 @@ private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, onTap
     }
 
     Box(
-        Modifier.fillMaxSize().clipToBounds().testTag("viewer").onSizeChanged { view.resize(it, density) }
+        Modifier.fillMaxSize().clipToBounds().testTag("viewer").onSizeChanged { extent = it }
             .semantics {
                 contentDescription = "Page ${view.currentPage + 1} of ${view.sizes.size}"
                 customActions = listOf(
@@ -655,7 +727,7 @@ private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, onTap
                     onPress = { motion?.cancel() },
                     onDoubleTap = { o -> animateZoom(if (view.isZoomedOut) view.fitScale() * 2.5f else view.fitScale(), o) },
                     onLongPress = { o -> view.hit(o)?.let { (p, x, y) -> vm.selectWord(p, x, y, 24.dp.toPx() / view.scale) } },
-                    onTap = { if (vm.selection != null) vm.selection = null else onTap() },
+                    onTap = { if (vm.selection != null) vm.selection = null else tap() },
                 )
             }
             .pointerInput(view) {
@@ -676,6 +748,7 @@ private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, onTap
                         if (active) {
                             if (zoom != 1f) { view.zoom(zoom, e.calculateCentroid(false).takeIf { it != Offset.Unspecified } ?: e.changes[0].position); zoomed = true }
                             view.pan(pan)
+                            if (!zoomed && !view.horizontal) onScroll(pan.y)
                             if (e.changes.count { it.pressed } == 1) tracker.addPointerInputChange(e.changes.first { it.pressed })
                             e.changes.forEach { if (it.positionChanged()) it.consume() }
                         }

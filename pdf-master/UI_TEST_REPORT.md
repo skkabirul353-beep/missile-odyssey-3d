@@ -4,5 +4,5 @@ Tests of the redesign. Only runs that really happened are listed. Results from b
 
 | Check | Result |
 |---|---|
-| Unit tests, `core/domain` | 49 of 49 passed |
+| Unit tests, `core/domain` | 50 of 50 passed |
 | Contrast of colour pairs | Calculated, see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### New design (1 January 2027)
+
+* New logo, launcher icon and a family of own vector icons. The Material icon library is no longer part of the app.
+* Home shows all 34 tools in six groups, with search by everyday words, favorites, recent files and quick actions.
+* Bottom navigation with Home, Tools, Files and Settings; a side rail on tablets.
+* Files: thumbnails, grid and list, details, and a confirmation before something moves to the trash.
+* Viewer: pages use the whole screen, bars step aside while reading, fit to width, page or real size, and a page pane on tablets.
+* Annotation editor: full-height page, six tools in reach and all fourteen one tap away; tool rail and settings side by side on tablets.
+* Every tool has its own screen with a large preview and tabs for its settings.
+* Result screen with a large preview, a before and after comparison, and next steps.
+* New tools: crop, grayscale, repair, blank PDF, rotate, delete, extract, duplicate and reorder pages, add blank pages,
+  add signature, document properties, custom page layout, OCR.
+* New settings: default paper size and unit.
+* Watermarks: choice of font, italic.
+
 ### App builds and runs (1 January 2027)
 
 * The app compiles; debug APK, release APK and release bundle are built.

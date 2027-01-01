@@ -308,7 +308,9 @@ private fun Finished(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
     )
     SaveShare(v.files)
     if (one) Preview(first, r)
-    if (v.job.tool == Tool.COMPRESS.name && r.originalBytes > 0) SizeGauge(r.originalBytes, r.outputs.sumOf { it.bytes }, "New")
+    if (v.job.tool == Tool.COMPRESS.name && r.originalBytes > 0) SettingsCard("Saved ${(100 - r.outputs.sumOf { it.bytes } * 100f / r.originalBytes).roundToInt().coerceAtLeast(1)}%") {
+        SizeGauge(r.originalBytes, r.outputs.sumOf { it.bytes }, "New", from = "Original")
+    }
     r.notes.forEach { Notice(it) }
     if (one) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {

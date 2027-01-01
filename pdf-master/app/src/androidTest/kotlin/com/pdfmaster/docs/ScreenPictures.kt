@@ -1,5 +1,9 @@
 package com.pdfmaster.docs
 
+import androidx.compose.ui.test.*
+import com.pdfmaster.docs.ui.Category
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -37,45 +41,47 @@ class ScreenPictures : AppTestBase() {
         }
     }
 
-    @Test fun main() {
+    private val names = InstrumentationRegistry.getArguments().getString("tools").orEmpty().split(',').filter { it.isNotEmpty() }
+
+    /** -e tools HOME,VIEWER,RESULT,CROP,NUP/Paper … : a screen, or a tool with one of its tabs. */
+    @Test fun chosen() {
         assumeTrue(set != null)
         val doc = seed("photos.pdf")
         val book = seed("twelve.pdf")
         seed("mixed.pdf")
+        runBlocking { for (t in listOf(Tool.MERGE, Tool.ANNOTATE, Tool.COMPRESS)) if (t.name !in parts.settings.favouriteTools.first()) parts.settings.toggleFavourite(t.name) }
         launch()
         ui.waitUntilAtLeastOneExists(hasTestTag("home"), 120_000)
-        shoot("home")
-        tap("Settings")
-        shoot("settings")
-        tap("Files")
-        shoot("files")
-        openTool(Tool.NUP, book)
-        shoot("nup")
-        export()
-        result()
-        shoot("result")
-        ui.onNodeWithTag("done").performClick()
-        openTool(Tool.ORGANIZE, book)
-        icon("Page 2")
-        shoot("organize")
-        icon("Back") // ends the selection
-        backToTools()
-        openTool(Tool.ANNOTATE, doc)
-        ui.waitUntil("the editor", 90_000) { ui.onAllNodesWithTag("editor").fetchSemanticsNodes().isNotEmpty() }
-        shoot("editor")
-    }
-
-    @Test fun tools() {
-        assumeTrue(set != null)
-        val doc = seed("photos.pdf")
-        val book = seed("twelve.pdf")
-        launch()
-        for ((t, d) in listOf(Tool.COMPRESS to doc, Tool.WATERMARK to doc, Tool.BOOKLET to book, Tool.PROTECT to book)) {
-            openTool(t, d)
-            ui.waitUntilAtLeastOneExists(hasTestTag("export"), 90_000)
-            shoot(t.name.lowercase())
-            backToTools()
+        for (n in names) {
+            val (id, tab) = n.split('/').let { it[0] to it.getOrNull(1) }
+            val file = n.lowercase().replace('/', '_').replace(' ', '_')
+            when (id) {
+                "HOME" -> { tap("Home"); ui.waitUntilAtLeastOneExists(hasTestTag("home"), 60_000); tab?.let { ui.onNodeWithTag("home").performScrollToNode(hasTestTag("tool_$it")) }; shoot(file) }
+                "FIND" -> { tap("Home"); ui.onNodeWithTag("toolsearch").performTextReplacement(tab ?: "sign"); shoot(file); ui.onNodeWithTag("toolsearch").performTextReplacement("") }
+                "TOOLS", "FILES", "SETTINGS" -> { tap(id.lowercase().replaceFirstChar { it.uppercase() }); shoot(file) }
+                "VIEWER" -> {
+                    tap("Files")
+                    tap(doc.name)
+                    ui.waitUntilAtLeastOneExists(hasTestTag("viewer"), 90_000)
+                    shoot(file)
+                    if (tab != null) { tap(tab); shoot("${file}_open") } else icon("Back")
+                }
+                "RESULT" -> {
+                    openTool(Tool.valueOf(tab ?: "COMPRESS"), doc)
+                    export()
+                    result()
+                    shoot(file)
+                    ui.onNodeWithTag("done").performClick()
+                }
+                else -> {
+                    val t = Tool.valueOf(id)
+                    if (t.takesPdf) openTool(t, if (t.category in setOf(Category.EDIT, Category.SECURE, Category.ENHANCE) || t == Tool.COMPRESS) doc else book) else openTool(t)
+                    if (t.takesPdf && tab != "start") ui.waitUntil("$t", 90_000) { listOf("editor", "export", "properties").any { ui.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() } }
+                    if (tab != null && tab != "start") { if (ui.onAllNodesWithTag("tab_$tab").fetchSemanticsNodes().isNotEmpty()) ui.onNodeWithTag("tab_$tab").performScrollTo().performClick() else tap(tab) }
+                    shoot(file)
+                    backToTools()
+                }
+            }
         }
-        shoot("tools")
     }
 }
