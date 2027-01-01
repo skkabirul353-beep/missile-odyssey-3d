@@ -7,14 +7,16 @@ that large documents work within the memory limit, and how the operations compar
 
 ## Document with 1000 pages (engine only)
 
-| Operation | Time |
-|---|---|
-| Open | 1.2 s |
-| Render page 900 at 1080 pixels | 0.8 s |
-| Reverse all pages | 53 s |
-| 16 pages per sheet | 82 s |
-| Split into files of 10 pages | 98 s |
-| Number all pages | 211 s |
+| Operation | First run | Second run |
+|---|---|---|
+| Open | 1.2 s | 1.3 s |
+| Render page 900 at 1080 pixels | 0.8 s | 1.7 s |
+| Reverse all pages | 53 s | 66 s |
+| 16 pages per sheet | 82 s | 104 s |
+| Split into files of 10 pages | 98 s | 126 s |
+| Number all pages | 211 s | 259 s |
+
+The second run shared the computer with another emulator, so it was slower.
 
 Largest memory use: 54 MB Java heap and 18 MB native heap.
 
@@ -26,8 +28,13 @@ Largest memory use: 54 MB Java heap and 18 MB native heap.
 
 ## Size
 
-The debug APK is 75 MB. It holds native code for three processor types and is not shrunk. Release sizes are listed in
-`TEST_REPORT.md` once a release build has succeeded.
+| Package | Size |
+|---|---|
+| Debug APK, three processor types, not shrunk | 75 MB |
+| Release APK, three processor types, shrunk | 46 MB |
+| Release bundle (AAB) | 33 MB |
+
+From the bundle, Google Play sends each phone only the code for its own processor, so downloads are smaller than these files.
 
 ## Open
 

@@ -40,5 +40,5 @@ The app builds, installs and runs on an Android 14 emulator. **No feature was us
 | Projects, autosave, recovery | VERIFIED | — | Works after a restart of the screen | unfinishedWorkSurvives | Tested with the page organizer |
 | Job queue, cancel, continue | TESTED | VERIFIED | Jobs run and report; cancel works in the engine | All tool tests; cancellationLeavesNothingBehind, existingFilesAreNeverOverwritten | Cancel button and continuing after a process kill not operated by a test |
 | Advertisements and consent | IMPLEMENTED | — | Starts without errors when no ad can load | None | Never seen with a real or test ad: the emulator has no Google Play services. Needs AdMob IDs |
-| Dark mode, tablets | IMPLEMENTED | — | DARKTEXT | None | — |
-| Accessibility | IMPLEMENTED | — | Labels and roles are used by the tests themselves | None | TalkBack and large text untested |
+| Dark mode, tablets | TESTED | — | Main screens checked by eye in pictures, in dark mode and in tablet size | None automatic | Not every screen was checked; no real tablet |
+| Accessibility | IMPLEMENTED | — | Buttons have names and roles; the tests find them that way | None | TalkBack and large text untested |

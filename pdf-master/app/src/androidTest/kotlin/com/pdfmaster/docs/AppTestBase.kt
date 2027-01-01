@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -95,7 +96,7 @@ abstract class AppTestBase {
 
     protected fun openTool(t: Tool) {
         ui.waitUntilAtLeastOneExists(hasText("Tools"), 120_000)
-        ui.onAllNodes(hasText("Tools")).onLast().performClick()
+        ui.onAllNodes(hasText("Tools") and hasClickAction()).onFirst().performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("tools"), 60_000)
         ui.onNodeWithTag("tools").performScrollToNode(hasText(t.title))
         ui.onAllNodes(hasText(t.title)).onLast().performClick()

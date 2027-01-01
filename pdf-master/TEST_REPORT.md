@@ -10,11 +10,11 @@ hardware acceleration. The app is therefore not declared complete.
 | Test group | Tests | Passed | Failed |
 |---|---|---|---|
 | Unit tests (`core/domain`) | 48 | 48 | 0 |
-| Engine on Android: PDFium, PDFBox, Tesseract (`core/engine`) | 37 | ENGINE | 0 |
+| Engine on Android: PDFium, PDFBox, Tesseract (`core/engine`) | 37 | 37 | 0 |
 | The app's real screens (`app`, `AppTest`) | 22 | 22 | 0 |
 | Android lint | – | No errors | 30 hints of low priority |
 
-The interface tests were run in groups. Tests that failed were corrected and run again; see "Problems found".
+All 22 interface tests passed in one complete final run. Tests that failed earlier are listed under "Problems found and fixed".
 
 ## Builds
 
@@ -25,7 +25,10 @@ The interface tests were run in groups. Tests that failed were corrected and run
 | Release bundle (AAB) | Successful, 33 MB | `app/build/outputs/bundle/release/app-release.aab` |
 
 The release files are **unsigned**, because the upload key belongs to the owner. They cannot be installed or uploaded yet.
-RELEASETEST
+
+A copy signed with a throwaway key was installed on the emulator and operated by hand-like input, because shrinking can break code
+that works in the debug build: it started, opened a PDF, put 4 pages on a sheet, read a scan with text recognition and protected a
+file with a password. All four worked.
 
 ## Integration on Android
 
@@ -73,8 +76,15 @@ photo pickers are answered by the test.
 | 9 compile errors, outdated SDK level, removed ads resource | No build | Fixed |
 | Section headings and tools shared list keys | **Crash** when scrolling the Tools screen | Fixed |
 | Empty folder left after deleting or canceling picture exports | Later exports got names like "report (2)" | Fixed |
+| The titles on the Home screen were black on dark blue in dark mode | Unreadable | Fixed |
 | The package claimed about 80 languages from libraries | Wrong language list in the store | Fixed: English only |
 | Five tests had wrong expectations or timing | Failed although the app was right | Tests corrected, passed |
+
+## Screens checked by eye
+
+The running app drew its own screens into image files (`ScreenPictures`), because the emulator has no usable display: Home, Settings,
+Files, Tools, pages per sheet, result, page organizer, editor, compression, watermark, booklet and protection in light mode, and
+the first group again in dark mode and in tablet size.
 
 ## Not tested
 

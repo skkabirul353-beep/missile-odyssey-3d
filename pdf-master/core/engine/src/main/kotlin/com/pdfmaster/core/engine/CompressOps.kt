@@ -61,7 +61,7 @@ internal class Compressor(private val files: PdfFiles, private val budget: Memor
             files.save(doc, target, ctx)
             ctx.progress(uses.size + 1, uses.size + 1)
             val notes = ArrayList<String>()
-            if (skipped > 0) notes += "$skipped picture(s) use a format that was left unchanged to protect quality."
+            if (skipped > 0) notes += (if (skipped == 1) "1 picture uses" else "$skipped pictures use") + " a format that was left unchanged to protect quality."
             // A few saved bytes are not worth a second file.
             val smaller = target.length() < source.length() * 98 / 100
             if (!smaller) {

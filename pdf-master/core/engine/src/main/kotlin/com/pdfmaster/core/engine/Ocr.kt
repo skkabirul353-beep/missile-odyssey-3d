@@ -204,7 +204,7 @@ internal class TextOps(
             ctx.progress(count + 1, count + 1)
         }
         val notes = ArrayList<String>()
-        if (skipped > 0) notes += "$skipped page(s) already contained text and were left unchanged."
+        if (skipped > 0) notes += if (skipped == 1) "1 page already contained text and was left unchanged." else "$skipped pages already contained text and were left unchanged."
         notes += if (words == 0 && results.isNotEmpty()) "No text was recognized." else "$words words were added as searchable text. Check important details: text recognition can make mistakes."
         return count to notes
     }
@@ -243,8 +243,8 @@ internal class TextOps(
             ocr?.close()
         }
         val notes = ArrayList<String>()
-        if (recognised > 0) notes += "$recognised page(s) were read with text recognition, which can make mistakes."
-        if (empty > 0) notes += "$empty page(s) contain no readable text."
+        if (recognised > 0) notes += (if (recognised == 1) "1 page was" else "$recognised pages were") + " read with text recognition, which can make mistakes."
+        if (empty > 0) notes += if (empty == 1) "1 page contains no readable text." else "$empty pages contain no readable text."
         return sb.toString().trim() + "\n" to notes
     }
 
