@@ -101,6 +101,19 @@ abstract class AppTestBase {
         ui.onAllNodes(hasText(t.title)).onLast().performClick()
     }
 
+    /** Goes back as often as needed. Each step waits until the previous one has settled. */
+    protected fun backToTools() {
+        fun there() = ui.onAllNodesWithTag("tools").fetchSemanticsNodes().isNotEmpty()
+        repeat(4) {
+            ui.waitForIdle()
+            if (there()) return
+            val back = ui.onAllNodes(hasContentDescription("Back") or hasContentDescription("Close camera"))
+            if (back.fetchSemanticsNodes().isNotEmpty()) back.onFirst().performClick()
+            runCatching { ui.waitUntil(5_000) { there() } }
+        }
+        assertTrue("Back does not lead to the tools. On screen: ${texts()}", there())
+    }
+
     protected fun openTool(t: Tool, doc: DocumentEntity) {
         openTool(t)
         wait("Recent documents")

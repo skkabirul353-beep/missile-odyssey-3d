@@ -3,8 +3,11 @@ package com.pdfmaster.docs
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.provider.MediaStore
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -13,11 +16,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.core.content.FileProvider
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.engine.PdfRenderSession
 import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
@@ -54,10 +60,7 @@ class AppTest : AppTestBase() {
                 val edit = if (t == Tool.ANNOTATE) "editor" else "export"
                 ui.waitUntil("${t.title} to open", 90_000) { ui.onAllNodesWithTag(edit).fetchSemanticsNodes().isNotEmpty() }
             } else wait(t.title)
-            icon("Back")
-            // Tools with a document return to their own list first, or to the tools.
-            ui.waitUntil("return from ${t.title}", 30_000) { ui.onAllNodesWithTag("tools").fetchSemanticsNodes().isNotEmpty() || ui.onAllNodes(hasContentDescription("Back")).fetchSemanticsNodes().isNotEmpty() }
-            if (ui.onAllNodesWithTag("tools").fetchSemanticsNodes().isEmpty()) icon("Back")
+            backToTools()
         }
     }
 
@@ -264,6 +267,69 @@ class AppTest : AppTestBase() {
         wait("2 jobs")
         export()
         assertEquals(listOf(1, 12), result().map { pages(it).size }.sorted())
+    }
+
+    @Test fun drawsOnAPage() {
+        val doc = seed("one.pdf")
+        launch()
+        openTool(Tool.ANNOTATE, doc)
+        ui.waitUntilAtLeastOneExists(hasTestTag("editor"), 90_000)
+        tap("Pen")
+        ui.onNodeWithTag("editor").performTouchInput { swipe(Offset(width * .35f, height * .5f), Offset(width * .65f, height * .55f), 400) }
+        export()
+        tap("Save")
+        val f = result().single()
+        /** Columns with ink in the middle of the first page. */
+        fun ink(file: File) = PdfRenderSession.open(app, file).use { v ->
+            val b = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+            v.render(0, b, 0, 0, b.width, b.height)
+            (0 until b.width).count { x -> (160 until 240).any { y -> b.getPixel(x, y) != Color.WHITE } }
+        }
+        val before = ink(File(parts.storage.share, "test/one.pdf"))
+        assertTrue("the line must be part of the page: $before, ${ink(f)}", ink(f) > before + 30)
+    }
+
+    @Test fun laysOutIdCards() {
+        intending(hasAction(MediaStore.ACTION_PICK_IMAGES)).respondWith(picked(link("scan_en.jpg")))
+        launch()
+        openTool(Tool.CARDS)
+        tap("Choose photos")
+        export()
+        val f = result().single()
+        PdfRenderSession.open(app, f).use { v ->
+            assertEquals(1, v.pageCount)
+            assertEquals(Region.current.paper.widthPt, v.pageSizes[0].width, 1f)
+        }
+    }
+
+    @Test fun aCanceledJobLeavesNothing() {
+        val doc = seed("scan.pdf")
+        launch()
+        openTool(Tool.SEARCHABLE, doc)
+        export()
+        tap("Cancel")
+        wait("Canceled")
+        Thread.sleep(5_000)
+        val all = runBlocking { parts.documents.all.first() }
+        assertEquals("only the imported file may exist", listOf(doc.id), all.map { it.id })
+        assertTrue(parts.storage.library.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun managesFiles() {
+        val doc = seed("one.pdf")
+        launch()
+        tap("Files")
+        icon("Actions for ${doc.name}")
+        tap("Rename")
+        field("File name", "Renamed report")
+        tap("Rename")
+        icon("Actions for Renamed report.pdf")
+        tap("Move to trash")
+        tap("Trash")
+        icon("Actions for Renamed report.pdf")
+        tap("Restore")
+        wait("Trash is empty")
+        assertEquals(null, runBlocking { parts.documents.get(doc.id) }!!.trashedAt)
     }
 
     @Test fun informationScreensHaveContent() {

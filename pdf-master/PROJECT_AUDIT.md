@@ -58,6 +58,6 @@ booklets; annotations; scanning; English OCR and text extraction; passwords; com
 |---|---|
 | 1. Engine, layout logic and engine tests | Done, see `IMPLEMENTATION_STATUS.md` |
 | 2. International direction, English OCR research, documents | Done with this revision |
-| 3. Finish the app screens (written, not compiling yet) | Paused until the go-ahead |
-| 4. Interface, integration and accessibility tests | Not started |
-| 5. Release build, signing, remaining documents | Not started |
+| 3. Finish the app screens | Done; the app builds and runs |
+| 4. Interface, integration and accessibility tests | Interface tests done on an emulator; accessibility and real phones open |
+| 5. Release build, signing, remaining documents | Release build and documents done; signing needs the owner's key |

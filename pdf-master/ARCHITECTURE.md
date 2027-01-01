@@ -67,8 +67,7 @@ page or photo → render at 250 dpi → even out the light → Tesseract (Englis
 | `OcrLanguages` | English plus optional packs. A pack is accepted only after the engine has loaded it |
 | Pages that already contain text | Read directly. OCR is skipped |
 
-**Optional languages.** Today a user can add a Tesseract `.traineddata` file (engine done and tested; the screen is
-written but not compiling yet). Planned: a list of languages delivered by Google Play as on-demand asset packs. Google Play
+**Optional languages.** Today a user can add a Tesseract `.traineddata` file (engine done and tested; the screen exists). Planned: a list of languages delivered by Google Play as on-demand asset packs. Google Play
 hosts and updates them, so the app needs no server of its own. Nothing of this is in the app yet.
 
 **Exchangeable engine.** Only `TesseractOcr` touches the library. Everything else uses `OcrPage` and `OcrWord`, so a second

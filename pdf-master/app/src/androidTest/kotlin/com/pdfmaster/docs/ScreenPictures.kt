@@ -58,9 +58,8 @@ class ScreenPictures : AppTestBase() {
         openTool(Tool.ORGANIZE, book)
         icon("Page 2")
         shoot("organize")
-        icon("Back")
-        icon("Back")
-        icon("Back")
+        icon("Back") // ends the selection
+        backToTools()
         openTool(Tool.ANNOTATE, doc)
         ui.waitUntil("the editor", 90_000) { ui.onAllNodesWithTag("editor").fetchSemanticsNodes().isNotEmpty() }
         shoot("editor")
@@ -75,8 +74,7 @@ class ScreenPictures : AppTestBase() {
             openTool(t, d)
             ui.waitUntilAtLeastOneExists(hasTestTag("export"), 90_000)
             shoot(t.name.lowercase())
-            icon("Back")
-            if (ui.onAllNodesWithTag("tools").fetchSemanticsNodes().isEmpty()) icon("Back")
+            backToTools()
         }
         shoot("tools")
     }
