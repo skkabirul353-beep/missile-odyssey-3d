@@ -1,7 +1,9 @@
 package com.pdfmaster.docs.ui.editor
 
+import com.pdfmaster.docs.ui.tools.pages
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -13,35 +15,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.NoteAdd
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.RotateLeft
-import androidx.compose.material.icons.automirrored.rounded.RotateRight
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Deselect
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.FindReplace
-import androidx.compose.material.icons.rounded.LowPriority
-import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,14 +38,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +69,7 @@ import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.ProjectKind
 import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.domain.SourceFile
+import com.pdfmaster.core.domain.rotated
 import com.pdfmaster.docs.data.DocumentRepository
 import com.pdfmaster.docs.data.ProjectStore
 import com.pdfmaster.docs.data.WorkingDoc
@@ -85,6 +77,7 @@ import com.pdfmaster.docs.ui.Errors
 import com.pdfmaster.docs.ui.LocalNavigator
 import com.pdfmaster.docs.ui.PageImage
 import com.pdfmaster.docs.ui.PdfSessions
+import com.pdfmaster.docs.ui.Tool
 import com.pdfmaster.docs.ui.ToolViewModel
 import com.pdfmaster.docs.ui.UserMessage
 import com.pdfmaster.docs.ui.components.ActionIcon
@@ -97,6 +90,7 @@ import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.PasswordDialog
 import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.TextDialog
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.ui.tools.DocGate
@@ -106,15 +100,16 @@ import com.pdfmaster.docs.ui.tools.rememberPdfPicker
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.serializer
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
-import java.io.File
-import javax.inject.Inject
 
 /** Saves after a short pause in editing, and immediately when the editor closes. */
 class AutoSaver(private val scope: CoroutineScope, private val onError: (Throwable) -> Unit, private val save: suspend () -> Unit) {
@@ -260,7 +255,15 @@ class OrganizerViewModel @Inject constructor(
         (PageRanges.parse(text, pages.size) as? PageRanges.Result.Ok)?.let { r -> selection = r.pages.map { pages.pages[it].id }.toSet() }
     }
 
-    fun rotate(degrees: Int) = change(history.present.rotate(selection, degrees))
+    fun rotate(degrees: Int, ids: Set<Long> = selection) = change(history.present.rotate(ids, degrees))
+    fun rotateAll(degrees: Int) = rotate(degrees, history.present.pages.mapTo(HashSet()) { it.id })
+    fun duplicate(id: Long) = change(history.present.duplicate(setOf(id)))
+
+    /** Adds an empty page behind position [after], or at the start for -1, in the size of its neighbour. */
+    fun blankAfter(after: Int) {
+        val near = history.present.pages.getOrNull(after.coerceAtLeast(0))?.ref?.let(::sizeOf) ?: SizePt(595.276f, 841.89f)
+        change(history.present.insert(after + 1, listOf(PageRef.Blank(near))))
+    }
     fun duplicate() = change(history.present.duplicate(selection))
     fun reverse() = change(history.present.reverse())
     fun moveTo(position: Int) = change(history.present.moveAll(selection, position))
@@ -375,7 +378,7 @@ class OrganizerViewModel @Inject constructor(
 fun OrganizerScreen(tool: ToolViewModel, fromProject: Boolean, vm: OrganizerViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     vm.failure?.let { f ->
-        AppScaffold("Organize pages", nav::back) { p ->
+        AppScaffold(tool.tool.title, nav::back) { p ->
             ErrorState(UserMessage("This project can’t be opened", f.body), Modifier.padding(p)) {
                 PrimaryButton("Delete project", { vm.discard(); nav.back() })
             }
@@ -383,7 +386,7 @@ fun OrganizerScreen(tool: ToolViewModel, fromProject: Boolean, vm: OrganizerView
         return
     }
     if (fromProject || vm.ready) {
-        if (vm.ready) Organizer(vm) else AppScaffold("Organize pages", nav::back) { p -> LoadingState("Opening project…", Modifier.padding(p)) }
+        if (vm.ready) Organizer(vm, tool.tool) else AppScaffold(tool.tool.title, nav::back) { p -> LoadingState("Opening project…", Modifier.padding(p)) }
     } else {
         DocGate(tool, { it.assemble || it.modify }) { doc, sizes ->
             LaunchedEffect(doc) { vm.start(doc, sizes) }
@@ -392,13 +395,31 @@ fun OrganizerScreen(tool: ToolViewModel, fromProject: Boolean, vm: OrganizerView
     }
 }
 
+private val tileSizes = listOf(168.dp, 112.dp, 78.dp)
+
+/** What a tap on a page does, and the sentence that says so. */
+private fun hint(t: Tool) = when (t) {
+    Tool.ROTATE -> "Tap a page to turn it"
+    Tool.DELETE -> "Tap the pages you want to remove"
+    Tool.DUPLICATE -> "Tap a page to repeat it"
+    Tool.ADD_BLANK -> "Tap a page to add a blank page after it"
+    Tool.REORDER -> "Hold a page and drag it to its new place"
+    else -> "Tap to select. Hold and drag to move."
+}
+
+/**
+ * Page grid with undo. As “Organize Pages” it offers every action on a selection; started as one of the focused tools,
+ * a tap does exactly that one thing, and only matching actions are shown.
+ */
 @Composable
-private fun Organizer(vm: OrganizerViewModel) {
+private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
     val nav = LocalNavigator.current
     var dialog by rememberSaveable { mutableStateOf("") }
+    var density by rememberSaveable { mutableIntStateOf(1) }
     val pick = rememberPdfPicker(vm::import)
     val list = vm.pages
     val selected = vm.selection
+    val selects = mode in setOf(Tool.ORGANIZE, Tool.DELETE, Tool.REORDER)
     BackHandler(selected.isNotEmpty()) { vm.selection = emptySet() }
     vm.message?.let { MessageDialog(it) { vm.message = null } }
     AddingDialogs(vm)
@@ -407,53 +428,101 @@ private fun Organizer(vm: OrganizerViewModel) {
             (PageRanges.parse(t, list.size) as? PageRanges.Result.Error)?.message
         })
         "move" -> TextDialog(
-            "Move ${selected.size} ${if (selected.size == 1) "page" else "pages"}", "New position of the first page", "", "Move",
+            "Move ${pages(selected.size)}", "New position of the first page", "", "Move",
             { t -> vm.moveTo(t.toInt() - 1); dialog = "" }, { dialog = "" }, number = true,
             validate = { t -> if (t.toIntOrNull()?.takeIf { it in 1..list.size } == null) "Enter a number from 1 to ${list.size}" else null },
         )
-        "name" -> TextDialog("Create PDF", "File name", vm.outputName, "Create", { vm.rename(it); dialog = ""; vm.export(false, nav::job) }, { dialog = "" })
+        "name" -> TextDialog("Create PDF", "File name", vm.outputName, "Create", { n ->
+            dialog = ""
+            vm.rename(n)
+            if (mode == Tool.DELETE && selected.isNotEmpty()) vm.delete()
+            vm.export(false, nav::job)
+        }, { dialog = "" })
     }
+    val marked = mode == Tool.DELETE
+    val title = if (selected.isEmpty()) mode.title else if (marked) "${selected.size} to delete" else "${selected.size} selected"
     AppScaffold(
-        if (selected.isEmpty()) "Organize pages" else "${selected.size} selected",
-        if (selected.isEmpty()) nav::back else ({ vm.selection = emptySet() }), if (selected.isEmpty()) "${list.size} pages · changes are saved automatically" else null,
+        title, if (selected.isEmpty()) nav::back else ({ vm.selection = emptySet() }), if (selected.isEmpty()) "${pages(list.size)} · saved automatically" else null,
         actions = {
-            ActionIcon(Icons.AutoMirrored.Rounded.Undo, "Undo", vm::undo, vm.history.canUndo)
-            ActionIcon(Icons.AutoMirrored.Rounded.Redo, "Redo", vm::redo, vm.history.canRedo)
-            if (selected.size == list.size) ActionIcon(Icons.Rounded.Deselect, "Select none", { vm.selection = emptySet() })
-            else ActionIcon(Icons.Rounded.SelectAll, "Select all", vm::selectAll)
+            ActionIcon(Ic.Undo, "Undo", vm::undo, vm.history.canUndo)
+            ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)
+            if (selects) {
+                if (selected.size == list.size) ActionIcon(Ic.Deselect, "Select none", { vm.selection = emptySet() })
+                else ActionIcon(Ic.SelectAll, "Select all", vm::selectAll)
+            }
         },
         bottomBar = {
             Column {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.s, vertical = Space.xs)) {
-                        if (selected.isNotEmpty()) {
-                            LabeledAction(Icons.AutoMirrored.Rounded.RotateLeft, "Left", { vm.rotate(-90) })
-                            LabeledAction(Icons.AutoMirrored.Rounded.RotateRight, "Right", { vm.rotate(90) })
-                            LabeledAction(Icons.Rounded.Delete, "Delete", vm::delete)
-                            LabeledAction(Icons.Rounded.ContentCopy, "Duplicate", vm::duplicate)
-                            LabeledAction(Icons.Rounded.LowPriority, "Move to", { dialog = "move" })
-                            LabeledAction(Icons.Rounded.SaveAlt, "Extract", { vm.export(true, nav::job) }, !vm.busy)
-                            if (selected.size == 1) LabeledAction(Icons.Rounded.FindReplace, "Replace", { vm.beginInsert(true); pick() })
+                        when (mode) {
+                            Tool.ROTATE -> {
+                                LabeledAction(Ic.RotateLeft, "All left", { vm.rotateAll(-90) })
+                                LabeledAction(Ic.RotateRight, "All right", { vm.rotateAll(90) })
+                                LabeledAction(Ic.SwapVert, "Upside down", { vm.rotateAll(180) })
+                            }
+                            Tool.ADD_BLANK -> {
+                                LabeledAction(Ic.AddBlank, "At the start", { vm.blankAfter(-1) })
+                                LabeledAction(Ic.AddBlank, "At the end", { vm.blankAfter(list.size - 1) })
+                            }
+                            Tool.DELETE -> LabeledAction(Ic.Range, "Page range", { dialog = "range" })
+                            Tool.DUPLICATE -> {}
+                            Tool.REORDER -> {
+                                LabeledAction(Ic.MoveTo, "Move to", { dialog = "move" }, selected.isNotEmpty())
+                                LabeledAction(Ic.Reverse, "Reverse", vm::reverse, list.size > 1)
+                                LabeledAction(Ic.Range, "Range", { dialog = "range" })
+                            }
+                            else -> {
+                                if (selected.isNotEmpty()) {
+                                    LabeledAction(Ic.RotateLeft, "Left", { vm.rotate(-90) })
+                                    LabeledAction(Ic.RotateRight, "Right", { vm.rotate(90) })
+                                    LabeledAction(Ic.Delete, "Delete", vm::delete)
+                                    LabeledAction(Ic.DuplicatePages, "Duplicate", vm::duplicate)
+                                    LabeledAction(Ic.MoveTo, "Move to", { dialog = "move" })
+                                    LabeledAction(Ic.ExtractPages, "Extract", { vm.export(true, nav::job) }, !vm.busy)
+                                    if (selected.size == 1) LabeledAction(Ic.Replace, "Replace", { vm.beginInsert(true); pick() })
+                                }
+                                LabeledAction(Ic.AddBlank, "Blank page", vm::insertBlank)
+                                LabeledAction(Ic.InsertPdf, "From PDF", { vm.beginInsert(false); pick() })
+                                LabeledAction(Ic.Reverse, "Reverse", vm::reverse, list.size > 1)
+                                LabeledAction(Ic.Range, "Range", { dialog = "range" })
+                            }
                         }
-                        LabeledAction(Icons.AutoMirrored.Rounded.NoteAdd, "Blank page", vm::insertBlank)
-                        LabeledAction(Icons.Rounded.FileOpen, "From PDF", { vm.beginInsert(false); pick() })
-                        LabeledAction(Icons.Rounded.SwapVert, "Reverse", vm::reverse, list.size > 1)
-                        LabeledAction(Icons.Rounded.Tag, "Range", { dialog = "range" })
                     }
                 }
-                ExportBar("Tap to select. Hold and drag to move.", "Create PDF", { dialog = "name" }, busy = vm.busy)
+                val deleting = marked && selected.isNotEmpty()
+                ExportBar(
+                    if (marked && selected.size == list.size) "At least one page has to stay" else if (deleting) "${pages(list.size - selected.size)} stay. The original isn’t changed." else hint(mode),
+                    if (deleting) "Delete ${pages(selected.size)}" else "Create PDF", { dialog = "name" }, if (marked) selected.size < list.size && (deleting || vm.history.canUndo) else true, vm.busy,
+                )
             }
         },
     ) { padding ->
-        val grid = rememberLazyGridState()
-        val reorder = rememberReorderableLazyGridState(grid) { from, to -> vm.drag(from.index, to.index) }
-        LazyVerticalGrid(
-            GridCells.Adaptive(104.dp), Modifier.fillMaxSize().padding(padding).background(MaterialTheme.extra.canvas).testTag("pages"), grid,
-            contentPadding = PaddingValues(Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m),
-        ) {
-            itemsIndexed(list.pages, key = { _, p -> p.id }) { i, p ->
-                ReorderableItem(reorder, p.id) { dragging ->
-                    PageTile(vm, p.ref, i, p.id in selected, dragging, Modifier.longPressDraggableHandle(onDragStopped = vm::dropped)) { vm.toggle(p.id) }
+        Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.extra.canvas)) {
+            val grid = rememberLazyGridState()
+            val reorder = rememberReorderableLazyGridState(grid) { from, to -> vm.drag(from.index, to.index) }
+            LazyVerticalGrid(
+                GridCells.Adaptive(tileSizes[density]), Modifier.fillMaxSize().testTag("pages"), grid,
+                contentPadding = PaddingValues(start = Space.m, end = Space.m, top = Space.m, bottom = 72.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                itemsIndexed(list.pages, key = { _, p -> p.id }) { i, p ->
+                    ReorderableItem(reorder, p.id) { dragging ->
+                        PageTile(vm, p.ref, i, p.id in selected, dragging, mode, Modifier.longPressDraggableHandle(onDragStopped = vm::dropped)) {
+                            when (mode) {
+                                Tool.ROTATE -> vm.rotate(90, setOf(p.id))
+                                Tool.DUPLICATE -> vm.duplicate(p.id)
+                                Tool.ADD_BLANK -> vm.blankAfter(i)
+                                else -> vm.toggle(p.id)
+                            }
+                        }
+                    }
+                }
+            }
+            Surface(Modifier.align(Alignment.BottomEnd).padding(Space.m), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 4.dp) {
+                Row {
+                    ActionIcon(Ic.Minus, "Smaller pages", { density++ }, density < tileSizes.lastIndex)
+                    ActionIcon(Ic.Add, "Larger pages", { density-- }, density > 0)
                 }
             }
         }
@@ -461,27 +530,33 @@ private fun Organizer(vm: OrganizerViewModel) {
 }
 
 @Composable
-private fun PageTile(vm: OrganizerViewModel, ref: PageRef, index: Int, selected: Boolean, dragging: Boolean, handle: Modifier, onClick: () -> Unit) {
+private fun PageTile(vm: OrganizerViewModel, ref: PageRef, index: Int, selected: Boolean, dragging: Boolean, mode: Tool, handle: Modifier, onClick: () -> Unit) {
     val size = vm.sizeOf(ref)
     val color = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val accent = if (mode == Tool.DELETE) color.error else color.primary
+    val lift by animateFloatAsState(if (dragging) 1.05f else 1f, label = "lift")
+    Column(Modifier.graphicsLayer { scaleX = lift; scaleY = lift }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             handle.fillMaxWidth().aspectRatio(0.74f).clip(RoundedCornerShape(12.dp))
-                .background(if (selected) color.primary.copy(alpha = 0.18f) else if (dragging) color.primaryContainer else color.surface.copy(alpha = 0.5f))
-                .border(if (selected) 2.5.dp else 0.dp, if (selected) color.primary else Color.Transparent, RoundedCornerShape(12.dp))
-                .selectable(selected, onClick = onClick).semantics { contentDescription = "Page ${index + 1}" }.padding(8.dp),
+                .background(if (selected) accent.copy(alpha = 0.18f) else if (dragging) color.primaryContainer else color.surface.copy(alpha = 0.5f))
+                .border(if (selected) 2.5.dp else 0.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(12.dp))
+                .selectable(selected, onClick = onClick).semantics { contentDescription = "Page ${index + 1}" }.padding(7.dp),
             Alignment.Center,
         ) {
-            val shape = Modifier.aspectRatio((size.width / size.height).coerceIn(0.1f, 10f), matchHeightConstraintsFirst = size.width / size.height < 0.74f)
+            val shape = Modifier.aspectRatio((size.width / size.height).coerceIn(0.1f, 10f), matchHeightConstraintsFirst = size.width / size.height < 0.74f).alpha(if (selected && mode == Tool.DELETE) 0.45f else 1f)
             when (ref) {
                 is PageRef.Blank -> Box(shape.background(Color.White), Alignment.Center) { Text("Blank", style = MaterialTheme.typography.labelSmall, color = Color.Gray) }
                 is PageRef.Source -> PageImage(vm.fileOf(ref), ref.page, shape, ref.rotation, null)
             }
-            if (selected) Box(Modifier.align(Alignment.TopEnd).size(24.dp).clip(CircleShape).background(color.primary), Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = color.onPrimary)
+            val badge = when {
+                mode == Tool.ROTATE -> Ic.RotateRight
+                mode == Tool.DUPLICATE || mode == Tool.ADD_BLANK -> Ic.Add
+                selected -> if (mode == Tool.DELETE) Ic.Delete else Ic.Check
+                else -> null
             }
+            if (badge != null) Box(Modifier.align(Alignment.TopEnd).size(28.dp).clip(CircleShape).background(accent), Alignment.Center) { Icon(badge, null, Modifier.size(18.dp), tint = if (mode == Tool.DELETE) color.onError else color.onPrimary) }
         }
-        Text("${index + 1}", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium)
+        Text("${index + 1}", Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
 

@@ -5,29 +5,29 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,9 +39,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -49,8 +53,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.pdfmaster.core.domain.PaperSize
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.engine.OcrLanguages
 import com.pdfmaster.docs.BuildConfig
+import com.pdfmaster.docs.R
 import com.pdfmaster.docs.ads.Ads
 import com.pdfmaster.docs.data.DocumentRepository
 import com.pdfmaster.docs.data.SettingsStore
@@ -65,20 +72,24 @@ import com.pdfmaster.docs.ui.UserMessage
 import com.pdfmaster.docs.ui.components.ActionIcon
 import com.pdfmaster.docs.ui.components.AppScaffold
 import com.pdfmaster.docs.ui.components.ChoiceRow
-import com.pdfmaster.docs.ui.components.Group
+import com.pdfmaster.docs.ui.components.IconBadge
 import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.Panel
-import com.pdfmaster.docs.ui.components.TonalButton
+import com.pdfmaster.docs.ui.components.SecondaryButton
+import com.pdfmaster.docs.ui.components.SettingsCard
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
+import com.pdfmaster.docs.ui.theme.extra
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -97,6 +108,10 @@ class SettingsViewModel @Inject constructor(
 
     init { viewModelScope.launch { installed = withContext(Dispatchers.IO) { languages.installed() } } }
 
+    val paper = settings.defaultPaper.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val unit = settings.defaultUnit.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    fun setPaper(id: String?) { viewModelScope.launch { settings.setDefaultPaper(id) } }
+    fun setUnit(u: String?) { viewModelScope.launch { settings.setDefaultUnit(u) } }
     fun setTheme(m: ThemeMode) { viewModelScope.launch { settings.setTheme(m) } }
 
     fun addLanguage(uri: Uri) {
@@ -135,14 +150,40 @@ private fun Page(title: String, back: (() -> Unit)?, content: LazyListScope.() -
 }
 
 @Composable
-private fun Link(icon: ImageVector, title: String, body: String, onClick: () -> Unit) = Panel(onClick = onClick) {
-    Row(Modifier.heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.m), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+private fun Link(icon: ImageVector, title: String, body: String, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = Space.l, vertical = Space.m), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
+        IconBadge(icon, MaterialTheme.extra.create, 40.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Ic.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+/** A small picture of the app in one of its looks. */
+@Composable
+private fun ThemeCard(mode: ThemeMode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val (name, icon) = when (mode) { ThemeMode.SYSTEM -> "Automatic" to Ic.Auto; ThemeMode.LIGHT -> "Light" to Ic.Sun; ThemeMode.DARK -> "Dark" to Ic.Moon }
+    val c = MaterialTheme.colorScheme
+    Column(
+        modifier.clip(MaterialTheme.shapes.medium).border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outlineVariant, MaterialTheme.shapes.medium)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(Space.s), Arrangement.spacedBy(Space.s), Alignment.CenterHorizontally,
+    ) {
+        val light = listOf(Color(0xFFF6F8FC), Color.White, Color(0xFF1349B0))
+        val dark = listOf(Color(0xFF0C1424), Color(0xFF1E2D49), Color(0xFF93BEFF))
+        Row(Modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.small).border(1.dp, c.outlineVariant, MaterialTheme.shapes.small)) {
+            for (p in when (mode) { ThemeMode.SYSTEM -> listOf(light, dark); ThemeMode.LIGHT -> listOf(light); ThemeMode.DARK -> listOf(dark) }) Column(
+                Modifier.weight(1f).fillMaxHeight().background(p[0]).padding(Space.s), Arrangement.spacedBy(5.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().height(14.dp).background(p[2], RoundedCornerShape(4.dp)))
+                Box(Modifier.fillMaxWidth().height(9.dp).background(p[1], RoundedCornerShape(3.dp)))
+                Box(Modifier.fillMaxWidth(0.6f).height(9.dp).background(p[1], RoundedCornerShape(3.dp)))
+            }
+        }
+        Row(Modifier.padding(bottom = 2.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(16.dp), tint = if (selected) c.primary else c.onSurfaceVariant)
+            Text(name, style = MaterialTheme.typography.labelMedium, color = if (selected) c.primary else c.onSurface, maxLines = 1)
+        }
     }
 }
 
@@ -151,29 +192,49 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     val activity = LocalActivity.current
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val paper by vm.paper.collectAsStateWithLifecycle()
+    val unit by vm.unit.collectAsStateWithLifecycle()
     val options by ads.optionsRequired.collectAsStateWithLifecycle()
     vm.message?.let { MessageDialog(it) { vm.message = null } }
     Page("Settings", null) {
         item {
-            Group("Appearance") {
-                ChoiceRow(ThemeMode.entries, theme, { when (it) { ThemeMode.SYSTEM -> "System default"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" } }, vm::setTheme)
+            SettingsCard("Appearance") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (m in ThemeMode.entries) ThemeCard(m, m == theme, Modifier.weight(1f)) { vm.setTheme(m) } }
             }
         }
-        item { Link(Icons.Rounded.Language, "Text recognition languages", vm.installed.joinToString { OcrLanguages.displayName(it) }.ifEmpty { "Loading…" }) { nav.open(LanguagesRoute) } }
-        item { Link(Icons.Rounded.PrivacyTip, "Privacy policy", "What stays on your device and what ads use") { nav.open(PrivacyRoute) } }
-        if (options && activity != null) item {
-            Link(Icons.Rounded.Campaign, "Ad privacy choices", "Change your consent for personalized ads") {
-                ads.showPrivacyOptions(activity) { failed -> if (failed) vm.message = UserMessage("Not available right now", "The form needs an internet connection. Try again later.") }
-            }
-        }
-        item { Link(Icons.Rounded.Gavel, "Open-source licenses", "Software and fonts used in PDF Master") { nav.open(LicencesRoute) } }
         item {
-            Group("About") {
-                Text("PDF Master ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                    Icon(Icons.Rounded.Shield, null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Your documents are processed on this device and are never uploaded. Every tool is free, without an account." + if (ads.enabled) " The app is supported by ads." else "", style = MaterialTheme.typography.bodyMedium)
+            val region = Region(Locale.getDefault().country)
+            SettingsCard("Default PDF settings") {
+                Text("Paper size for new layouts", style = MaterialTheme.typography.bodyMedium)
+                ChoiceRow(listOf(null) + PaperSize.PRESETS.map { it.id }, paper, { id -> PaperSize.PRESETS.firstOrNull { it.id == id }?.label ?: "Automatic (${region.paper.label})" }, vm::setPaper)
+                Text("Units", style = MaterialTheme.typography.bodyMedium)
+                ChoiceRow(listOf(null, Region.MM, Region.INCH), unit, { when (it) { Region.MM -> "Millimeters"; Region.INCH -> "Inches"; else -> "Automatic (${region.unit})" } }, vm::setUnit)
+            }
+        }
+        item { Panel { Link(Ic.Language, "Text recognition languages", vm.installed.joinToString { OcrLanguages.displayName(it) }.ifEmpty { "Loading…" }) { nav.open(LanguagesRoute) } } }
+        item {
+            Panel {
+                Link(Ic.Shield, "Privacy policy", "What stays on your device and what ads use") { nav.open(PrivacyRoute) }
+                if (options && activity != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Link(Ic.Campaign, "Ad privacy choices", "Change your consent for personalized ads") {
+                        ads.showPrivacyOptions(activity) { failed -> if (failed) vm.message = UserMessage("Not available right now", "The form needs an internet connection. Try again later.") }
+                    }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Link(Ic.Licence, "Open-source licenses", "Software and fonts used in PDF Master") { nav.open(LicencesRoute) }
+            }
+        }
+        item {
+            SettingsCard("About") {
+                Row(Modifier, Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.ic_mark), null, Modifier.size(52.dp))
+                    Column {
+                        Text("PDF Master", style = MaterialTheme.typography.titleMedium)
+                        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text("Your documents are processed on this device and are never uploaded. Every tool is free, without an account." + if (ads.enabled) " The app is supported by ads." else "", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -193,14 +254,14 @@ fun LanguagesScreen(vm: SettingsViewModel = hiltViewModel()) {
                         Text(OcrLanguages.displayName(l), style = MaterialTheme.typography.titleSmall)
                         Text(if (l in OcrLanguages.BUNDLED) "Included" else "Added by you", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (l !in OcrLanguages.BUNDLED) ActionIcon(Icons.Rounded.Delete, "Remove ${OcrLanguages.displayName(l)}", { vm.removeLanguage(l) })
+                    if (l !in OcrLanguages.BUNDLED) ActionIcon(Ic.Delete, "Remove ${OcrLanguages.displayName(l)}", { vm.removeLanguage(l) })
                 }
             }
         }
         item {
-            Group("Add a language") {
+            SettingsCard("Add a language") {
                 Text("Choose a Tesseract language file from this device, such as “fra.traineddata” for French. The Tesseract project offers them for free.", style = MaterialTheme.typography.bodyMedium)
-                TonalButton(if (vm.busy) "Checking…" else "Choose file", { add.launch(arrayOf("*/*")) }, icon = Icons.Rounded.Add, enabled = !vm.busy)
+                SecondaryButton(if (vm.busy) "Checking…" else "Choose file", { add.launch(arrayOf("*/*")) }, icon = Ic.Add, enabled = !vm.busy)
             }
         }
     }

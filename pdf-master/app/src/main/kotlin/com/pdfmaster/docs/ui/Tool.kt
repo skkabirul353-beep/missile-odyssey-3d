@@ -1,78 +1,98 @@
 package com.pdfmaster.docs.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.MergeType
-import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.BrandingWatermark
-import androidx.compose.material.icons.rounded.Collections
-import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.DocumentScanner
-import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.DynamicFeed
-import androidx.compose.material.icons.rounded.FindInPage
-import androidx.compose.material.icons.rounded.FormatListNumbered
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.TextSnippet
-import androidx.compose.material.icons.rounded.VerticalSplit
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.pdfmaster.docs.ui.icons.Ic
+import com.pdfmaster.docs.ui.theme.Accent
 import com.pdfmaster.docs.ui.theme.ExtraColors
 import com.pdfmaster.docs.ui.theme.extra
 
-enum class Category(val title: String, val color: (ExtraColors) -> Color) {
-    CREATE("Create PDF", { it.create }),
-    EDIT("Edit PDF", { it.edit }),
-    ORGANIZE("Organize PDF", { it.organize }),
-    CONVERT("Convert PDF", { it.convert }),
-    COMPRESS("Compress PDF", { it.organize }),
-    SCAN("Scan document", { it.create }),
-    ADVANCED("Advanced tools", { it.secure }),
+/** Tool families as the Home screen shows them. [short] fits on a chip. */
+enum class Category(val title: String, val short: String, val accent: (ExtraColors) -> Accent) {
+    CREATE("Create & Convert", "Create", { it.create }),
+    EDIT("Edit & Organize", "Edit", { it.edit }),
+    MANAGE("PDF Management", "Manage", { it.manage }),
+    SECURE("Security & Protection", "Security", { it.secure }),
+    ENHANCE("Document Enhancement", "Enhance", { it.enhance }),
+    ADVANCED("Advanced", "Advanced", { it.advanced }),
 }
 
-enum class Tool(val title: String, val summary: String, val icon: ImageVector, val category: Category, val keywords: String) {
-    IMAGES("Images to PDF", "Turn photos and pictures into a document", Icons.Rounded.PhotoLibrary, Category.CREATE, "jpg png photo picture convert create crop"),
-    CARDS("ID card layout", "Print ID cards or photos at their true size", Icons.Rounded.Badge, Category.CREATE, "passport photo print identity driver license business card"),
-    ANNOTATE("Annotate", "Write, draw, highlight, sign and add pictures", Icons.Rounded.Draw, Category.EDIT, "signature sign edit text pen note highlighter shape"),
-    WATERMARK("Watermark", "Stamp text or a picture on pages", Icons.Rounded.BrandingWatermark, Category.EDIT, "stamp logo confidential draft"),
-    NUMBERS("Page numbers", "Number all or some pages", Icons.Rounded.FormatListNumbered, Category.EDIT, "numbering pagination"),
-    HEADER("Header & footer", "Repeat a line of text on pages", Icons.Rounded.VerticalSplit, Category.EDIT, "date title"),
-    ORGANIZE("Organize pages", "Reorder, rotate, delete, insert and extract", Icons.Rounded.Dashboard, Category.ORGANIZE, "remove duplicate blank move reverse replace pages"),
-    MERGE("Merge PDF", "Join several documents into one", Icons.AutoMirrored.Rounded.MergeType, Category.ORGANIZE, "combine join append"),
-    SPLIT("Split PDF", "Cut a document into separate files", Icons.AutoMirrored.Rounded.CallSplit, Category.ORGANIZE, "extract separate divide pages"),
-    NUP("Pages per sheet", "Put 2 to 16 pages or more on one sheet", Icons.Rounded.GridView, Category.ORGANIZE, "n-up nup layout print handout grid 4 in 1"),
-    BOOKLET("Booklet", "Order pages for folding and stapling", Icons.AutoMirrored.Rounded.MenuBook, Category.ORGANIZE, "book print duplex imposition"),
-    TO_IMAGES("PDF to images", "Save pages as JPG or PNG", Icons.Rounded.Collections, Category.CONVERT, "jpg png export picture zip"),
-    TEXT("Extract text", "Copy text from PDFs, scans and photos", Icons.Rounded.TextSnippet, Category.CONVERT, "ocr txt copy recognize recognise image to text"),
-    SEARCHABLE("Searchable PDF", "Make scanned pages searchable", Icons.Rounded.FindInPage, Category.CONVERT, "ocr scan recognize recognise text layer"),
-    COMPRESS("Compress PDF", "Shrink documents with large pictures", Icons.Rounded.Compress, Category.COMPRESS, "reduce size smaller optimize optimise"),
-    SCAN("Scan document", "Use the camera as a scanner", Icons.Rounded.DocumentScanner, Category.SCAN, "camera photo paper"),
-    PROTECT("Protect PDF", "Add a password and restrictions", Icons.Rounded.Lock, Category.ADVANCED, "encrypt password security lock"),
-    UNLOCK("Remove password", "Save a copy without a password you know", Icons.Rounded.LockOpen, Category.ADVANCED, "decrypt unlock security"),
-    METADATA("Document properties", "View and edit title, author and more", Icons.Rounded.Info, Category.ADVANCED, "metadata properties subject keywords"),
-    BATCH("Batch processing", "Run one tool on many files", Icons.Rounded.DynamicFeed, Category.ADVANCED, "multiple bulk many files");
+/**
+ * Every function of the app that can be started on its own. Several of them share an editor, but each opens it set up
+ * for that one task, so what a name promises is what the first tap does.
+ */
+enum class Tool(val title: String, val summary: String, private val glyph: () -> ImageVector, val category: Category, val keywords: String) {
+    IMAGES("Image to PDF", "Turn photos and pictures into a document", { Ic.ImagesToPdf }, Category.CREATE, "jpg jpeg png photo photos pictures images convert create crop gallery"),
+    TO_IMAGES("PDF to Images", "Save pages as JPG or PNG", { Ic.PdfToImages }, Category.CREATE, "jpg jpeg png export picture photo zip convert images"),
+    SCAN("Scan Document", "Use the camera as a scanner", { Ic.ScanDoc }, Category.CREATE, "camera photo paper scan to pdf scanner receipt"),
+    BLANK("Blank PDF", "Start with empty pages", { Ic.BlankPdf }, Category.CREATE, "create new empty document write notes"),
+    CARDS("ID Card Layout", "Print ID cards or photos at their true size", { Ic.IdCard }, Category.CREATE, "passport photo print identity driver license licence business card"),
+    TEXT("Extract Text", "Save the text of a PDF as a text file", { Ic.ExtractText }, Category.CREATE, "txt copy convert word words"),
 
-    /** Tools that start from one existing PDF. */
-    val takesPdf: Boolean get() = this !in setOf(IMAGES, CARDS, SCAN, MERGE, BATCH)
+    ANNOTATE("Annotate", "Write, draw, highlight and add pictures", { Ic.Annotate }, Category.EDIT, "edit text pen note highlighter shape comment draw write mark underline strikethrough arrow fill form"),
+    ORGANIZE("Organize Pages", "All page tools in one editor", { Ic.Organize }, Category.EDIT, "remove duplicate blank move reverse replace insert rotate delete pages arrange"),
+    ROTATE("Rotate Pages", "Turn pages that lie on their side", { Ic.RotatePdf }, Category.EDIT, "turn sideways landscape portrait upside down orientation"),
+    DELETE("Delete Pages", "Remove pages you don’t need", { Ic.DeletePages }, Category.EDIT, "remove erase cut out pages"),
+    EXTRACT("Extract Pages", "Save chosen pages as a new PDF", { Ic.ExtractPages }, Category.EDIT, "take out pull export select save pages"),
+    DUPLICATE("Duplicate Pages", "Repeat pages in the document", { Ic.DuplicatePages }, Category.EDIT, "copy repeat clone pages"),
+    REORDER("Reorder Pages", "Drag pages into a new order", { Ic.ReorderPages }, Category.EDIT, "sort arrange move order sequence rearrange pages"),
+    CROP("Crop Pages", "Trim margins and edges", { Ic.CropPdf }, Category.EDIT, "cut trim margins white border edges pdf"),
+    ADD_BLANK("Add Blank Pages", "Insert empty pages where you need them", { Ic.AddBlank }, Category.EDIT, "insert empty white page"),
 
-    fun matches(query: String): Boolean {
-        val words = query.trim().lowercase().split(Regex("\\s+"))
-        val text = "$title $summary $keywords ${category.title}".lowercase()
-        return words.all { it in text }
+    MERGE("Merge PDF", "Join several documents into one", { Ic.Merge }, Category.MANAGE, "combine join append put together unite"),
+    SPLIT("Split PDF", "Cut a document into separate files", { Ic.Split }, Category.MANAGE, "extract separate divide pages break"),
+    COMPRESS("Compress PDF", "Shrink documents with large pictures", { Ic.Compress }, Category.MANAGE, "reduce size smaller optimize optimise shrink email"),
+    NUP("Pages per Sheet", "Put 2 to 16 pages on one sheet", { Ic.Nup }, Category.MANAGE, "n-up nup layout print handout grid 4 in 1 save paper"),
+    BOOKLET("Booklet Maker", "Order pages for folding and stapling", { Ic.Booklet }, Category.MANAGE, "book print duplex imposition brochure"),
+    BATCH("Batch Processing", "Run one tool on many files", { Ic.Batch }, Category.MANAGE, "multiple bulk many files at once"),
+
+    PROTECT("Protect PDF", "Add a password and restrictions", { Ic.Protect }, Category.SECURE, "encrypt password security lock secure"),
+    UNLOCK("Remove Password", "Save a copy without a password you know", { Ic.Unlock }, Category.SECURE, "decrypt unlock security open"),
+    SIGN("Add Signature", "Draw your signature and place it", { Ic.Sign }, Category.SECURE, "sign signature autograph contract handwriting initials"),
+    PROPERTIES("Document Properties", "Size, security and details of a file", { Ic.Properties }, Category.SECURE, "info information details version encryption page size permissions"),
+
+    WATERMARK("Watermark", "Stamp text or a picture on pages", { Ic.Watermark }, Category.ENHANCE, "add stamp logo confidential draft copyright"),
+    NUMBERS("Page Numbers", "Number all or some pages", { Ic.PageNumbers }, Category.ENHANCE, "add numbering pagination"),
+    HEADER("Header & Footer", "Repeat a line of text on pages", { Ic.HeaderFooter }, Category.ENHANCE, "add date title top bottom"),
+    GRAYSCALE("Grayscale PDF", "Turn colors into shades of gray", { Ic.Grayscale }, Category.ENHANCE, "black and white gray grey monochrome colour color print ink"),
+    SEARCHABLE("Searchable PDF", "Make scanned pages searchable", { Ic.Searchable }, Category.ENHANCE, "ocr scan recognize recognise text layer find"),
+    OCR("OCR Text", "Read text from photos and scans", { Ic.Ocr }, Category.ENHANCE, "ocr recognize recognise image to text photo picture scan copy"),
+
+    LAYOUT("Custom Page Layout", "Free grid, margins, borders and order", { Ic.CustomLayout }, Category.ADVANCED, "n-up nup rows columns poster grid sheet print spacing"),
+    METADATA("Metadata Editor", "Change title, author and keywords", { Ic.Metadata }, Category.ADVANCED, "properties subject keywords creator producer remove details"),
+    REPAIR("Repair PDF", "Rebuild a file other apps can’t open", { Ic.Repair }, Category.ADVANCED, "fix broken damaged corrupt corrupted recover restore");
+
+    val icon: ImageVector get() = glyph()
+
+    /** Tools that can start from one existing PDF. */
+    val takesPdf: Boolean get() = this !in setOf(IMAGES, CARDS, SCAN, BLANK, MERGE, BATCH)
+
+    /** How well this tool fits a search, or 0 when it does not. Words in the title count most. */
+    fun score(query: String): Int {
+        val words = query.trim().lowercase().split(Regex("[\\s&]+")).filter { it.isNotEmpty() && (it !in FILLERS || query.trim().length < 5) }
+        if (words.isEmpty()) return 0
+        val name = title.lowercase()
+        val more = "$summary $keywords ${category.title}".lowercase()
+        return words.sumOf { w ->
+            when {
+                name.startsWith(w) -> 40
+                name.split(' ').any { it.startsWith(w) } -> 30
+                more.split(' ', ',').any { it.startsWith(w) } -> 12
+                w.length > 2 && (w in name || w in more) -> 5
+                // “images” should also find “image”, “merging” also “merge”.
+                w.length > 4 && (w.dropLast(1) in "$name $more" || w.removeSuffix("ing") in "$name $more") -> 4
+                else -> return 0
+            }
+        }
     }
 
     companion object {
+        private val FILLERS = setOf("a", "an", "the", "to", "my", "pdf", "pdfs", "file", "files", "how", "i", "of", "in", "into")
         fun of(name: String?): Tool? = entries.firstOrNull { it.name == name }
+        fun search(query: String): List<Tool> = entries.map { it to it.score(query) }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
     }
 }
 
 @Composable
-internal fun Tool.tint(): Color = category.color(MaterialTheme.extra)
+internal fun Tool.accent(): Accent = category.accent(MaterialTheme.extra)

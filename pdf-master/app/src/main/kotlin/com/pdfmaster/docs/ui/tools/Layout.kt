@@ -2,15 +2,14 @@ package com.pdfmaster.docs.ui.tools
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,36 +17,23 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,65 +43,71 @@ import com.pdfmaster.core.domain.PaperSize
 import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.SheetPlan
 import com.pdfmaster.core.domain.SizePt
+import com.pdfmaster.core.domain.Sizes
 import com.pdfmaster.core.domain.Units
 import com.pdfmaster.core.engine.OverlayRenderer
 import com.pdfmaster.docs.data.WorkingDoc
-import com.pdfmaster.docs.ui.Form
 import com.pdfmaster.docs.ui.LocalNavigator
 import com.pdfmaster.docs.ui.PageImage
 import com.pdfmaster.docs.ui.ToolViewModel
 import com.pdfmaster.docs.ui.components.ActionIcon
 import com.pdfmaster.docs.ui.components.AppScaffold
 import com.pdfmaster.docs.ui.components.AppTextField
+import com.pdfmaster.docs.ui.components.ChoiceChip
 import com.pdfmaster.docs.ui.components.ChoiceRow
 import com.pdfmaster.docs.ui.components.ExportBar
 import com.pdfmaster.docs.ui.components.SliderRow
+import com.pdfmaster.docs.ui.components.ToolTab
+import com.pdfmaster.docs.ui.components.Workspace
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
-import com.pdfmaster.docs.ui.theme.extra
-import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
 
-/** Preview above the settings on phones, side by side on wide screens. */
+/** Frame shared by every tool that works on one PDF: title, file name, large preview, settings as tabs and one clear export action. */
 @Composable
-fun SplitLayout(modifier: Modifier = Modifier, preview: (@Composable () -> Unit)?, settings: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val canvas = MaterialTheme.extra.canvas
-        val form: @Composable (Modifier) -> Unit = { m ->
-            Box(m, Alignment.TopCenter) {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.l).widthIn(max = Space.column),
-                    verticalArrangement = Arrangement.spacedBy(Space.m), content = settings,
-                )
-            }
-        }
-        val height = maxHeight
-        when {
-            preview == null -> form(Modifier.fillMaxSize())
-            maxWidth >= 700.dp || maxWidth > height * 1.25f -> Row {
-                Box(Modifier.weight(1.1f).fillMaxHeight().background(canvas)) { preview() }
-                form(Modifier.weight(1f).widthIn(max = 460.dp))
-            }
-            else -> Column {
-                Box(Modifier.fillMaxWidth().height((height * 0.42f).coerceIn(180.dp, 420.dp)).background(canvas)) { preview() }
-                form(Modifier.weight(1f))
-            }
+fun PdfToolScaffold(
+    vm: ToolViewModel, doc: WorkingDoc, hint: String?, action: String, enabled: Boolean, onExport: () -> Unit, tabs: List<ToolTab>, preview: (@Composable () -> Unit)?,
+) {
+    val nav = LocalNavigator.current
+    AppScaffold(
+        vm.tool.title, nav::back, "${doc.name} · ${pages(doc.pageCount)}",
+        actions = { ActionIcon(Ic.Replace, "Use another document", vm::changeDocument) },
+        bottomBar = { ExportBar(hint, action, onExport, enabled, vm.busy) },
+    ) { p -> Workspace(tabs, Modifier.padding(p).consumeWindowInsets(p), preview) }
+}
+
+internal fun pages(n: Int) = "$n ${if (n == 1) "page" else "pages"}"
+
+/** The last tab of every tool. */
+fun saveTab(name: String, onChange: (String) -> Unit, ext: String = "pdf", label: String = "File name", more: @Composable () -> Unit = {}) = ToolTab("Save as", Ic.Save) {
+    NameField(name, onChange, ext, label)
+    Text("The result appears in Files. From there you can save it to your device or share it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    more()
+}
+
+fun rangeTab(text: String, onChange: (String) -> Unit, count: Int, error: String?) = ToolTab("Pages", Ic.Pages) {
+    PageRangeField(text, onChange, count, error)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        ChoiceChip("All", text.isBlank()) { onChange("") }
+        if (count > 1) {
+            val odd = PageRanges.describe((0 until count step 2).toList())
+            val even = PageRanges.describe((1 until count step 2).toList())
+            ChoiceChip("Odd", text == odd) { onChange(odd) }
+            ChoiceChip("Even", text == even) { onChange(even) }
+            ChoiceChip("All but the first", text == "2-") { onChange("2-") }
         }
     }
 }
 
-/** Frame shared by every tool that works on one PDF: title, file name, preview, settings and one clear export action. */
+/** Which document a form without a preview is about. */
 @Composable
-fun PdfToolScaffold(
-    vm: ToolViewModel, doc: WorkingDoc, hint: String?, action: String, enabled: Boolean, onExport: () -> Unit,
-    preview: (@Composable () -> Unit)?, settings: @Composable ColumnScope.() -> Unit,
-) {
-    val nav = LocalNavigator.current
-    AppScaffold(
-        vm.tool.title, nav::back, "${doc.name} · ${doc.pageCount} ${if (doc.pageCount == 1) "page" else "pages"}",
-        actions = { ActionIcon(Icons.Rounded.SwapHoriz, "Use another document", vm::changeDocument) },
-        bottomBar = { ExportBar(hint, action, onExport, enabled, vm.busy) },
-    ) { p -> SplitLayout(Modifier.padding(p), preview, settings) }
+fun DocHeader(doc: WorkingDoc) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
+    Box(Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))) { PageImage(doc.file, 0, Modifier.fillMaxSize(), description = null) }
+    Column {
+        Text(doc.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("${pages(doc.pageCount)} · ${Sizes.format(doc.file.length())}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -185,29 +177,6 @@ fun OverlayCanvas(elements: List<OverlayElement>, page: SizePt, modifier: Modifi
             n.scale(size.width / page.width, size.height / page.height)
             for (e in elements) OverlayRenderer.draw(n, e, image)
             n.restore()
-        }
-    }
-}
-
-/** Pager over preview pages with arrows and a counter. [page] draws one of them in the given aspect ratio. */
-@Composable
-fun PreviewPager(count: Int, ratio: (Int) -> Float, label: (Int) -> String, state: PagerState = rememberPagerState { count }, page: @Composable (Int) -> Unit) {
-    val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize()) {
-        HorizontalPager(state, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
-            BoxWithConstraints(Modifier.fillMaxSize().padding(Space.m), Alignment.Center) {
-                val r = ratio(i).coerceIn(0.05f, 20f)
-                val w = minOf(maxWidth, maxHeight * r)
-                Box(Modifier.size(w, w / r).shadow(3.dp).background(Color.White)) { page(i) }
-            }
-        }
-        if (count > 0) Row(Modifier.fillMaxWidth().padding(bottom = Space.xs), Arrangement.Center, Alignment.CenterVertically) {
-            val i = state.currentPage.coerceIn(0, count - 1)
-            ActionIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous preview", { scope.launch { state.animateScrollToPage(i - 1) } }, enabled = i > 0)
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Text(label(i), Modifier.padding(horizontal = 12.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium)
-            }
-            ActionIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next preview", { scope.launch { state.animateScrollToPage(i + 1) } }, enabled = i < count - 1)
         }
     }
 }

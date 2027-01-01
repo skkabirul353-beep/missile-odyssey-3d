@@ -12,6 +12,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import java.io.File
+import java.io.RandomAccessFile
 import java.text.DateFormat
 import java.util.Calendar
 
@@ -38,6 +39,23 @@ class DocumentInspector(private val context: Context) {
             }
         }
     }
+
+    /** Whether the pointer at the end of the file leads to a cross-reference table or stream, as the format requires. */
+    fun indexIntact(file: File): Boolean = runCatching {
+        RandomAccessFile(file, "r").use { f ->
+            val tail = ByteArray(minOf(1024L, f.length()).toInt())
+            f.seek(f.length() - tail.size)
+            f.readFully(tail)
+            val text = String(tail, Charsets.ISO_8859_1)
+            if (!text.contains("%%EOF")) return@use false
+            val at = Regex("startxref\\s+(\\d+)").findAll(text).lastOrNull()?.groupValues?.get(1)?.toLong() ?: return@use false
+            if (at !in 1 until f.length()) return@use false
+            val head = ByteArray(minOf(32L, f.length() - at).toInt())
+            f.seek(at)
+            f.readFully(head)
+            String(head, Charsets.ISO_8859_1).trimStart().let { it.startsWith("xref") || Regex("^\\d+ \\d+ obj").containsMatchIn(it) }
+        }
+    }.getOrDefault(false)
 
     fun inspect(file: File, temp: File, password: String = ""): DocumentInfo = files.open(file, temp, password).use { info(it) }
 

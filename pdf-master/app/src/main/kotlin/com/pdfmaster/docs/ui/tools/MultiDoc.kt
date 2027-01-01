@@ -6,42 +6,40 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,15 +47,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.CompressionSettings
 import com.pdfmaster.core.domain.DocumentPermissions
 import com.pdfmaster.core.domain.ErrorCode
@@ -70,6 +73,7 @@ import com.pdfmaster.core.domain.PageNumberSettings
 import com.pdfmaster.core.domain.PageRanges
 import com.pdfmaster.core.domain.PageRef
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.domain.Sizes
 import com.pdfmaster.core.domain.WatermarkSettings
@@ -86,23 +90,30 @@ import com.pdfmaster.docs.ui.components.AppScaffold
 import com.pdfmaster.docs.ui.components.ChoiceRow
 import com.pdfmaster.docs.ui.components.EmptyState
 import com.pdfmaster.docs.ui.components.ExportBar
-import com.pdfmaster.docs.ui.components.Group
 import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.Notice
 import com.pdfmaster.docs.ui.components.Panel
 import com.pdfmaster.docs.ui.components.PasswordDialog
+import com.pdfmaster.docs.ui.components.PdfPageThumbnail
+import com.pdfmaster.docs.ui.components.PreviewPager
 import com.pdfmaster.docs.ui.components.PrimaryButton
+import com.pdfmaster.docs.ui.components.SecondaryButton
 import com.pdfmaster.docs.ui.components.SectionHeader
-import com.pdfmaster.docs.ui.components.TonalButton
+import com.pdfmaster.docs.ui.components.SettingsCard
+import com.pdfmaster.docs.ui.components.ToolTab
+import com.pdfmaster.docs.ui.components.Workspace
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
+import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.work.NewJob
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import javax.inject.Inject
 
 sealed interface ItemState {
     data object Loading : ItemState
@@ -230,12 +241,12 @@ private fun DocItemRow(item: DocItem, vm: DocListViewModel, handle: (@Composable
     Panel(modifier) {
         Row(Modifier.padding(start = if (handle == null) Space.m else 0.dp, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
             handle?.invoke()
-            Box(Modifier.size(40.dp, 54.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(6.dp)), Alignment.Center) {
+            Box(Modifier.size(56.dp, 76.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(6.dp)), Alignment.Center) {
                 when (val s = item.state) {
                     is ItemState.Ready -> PageImage(s.doc.file, 0, Modifier.fillMaxSize(), description = null)
                     ItemState.Loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    is ItemState.Locked -> Icon(Icons.Rounded.Lock, null)
-                    is ItemState.Failed -> Icon(Icons.Rounded.WarningAmber, null, tint = MaterialTheme.colorScheme.error)
+                    is ItemState.Locked -> Icon(Ic.Protected, null)
+                    is ItemState.Failed -> Icon(Ic.Warning, null, tint = MaterialTheme.colorScheme.error)
                 }
             }
             Spacer(Modifier.width(Space.m))
@@ -248,10 +259,10 @@ private fun DocItemRow(item: DocItem, vm: DocListViewModel, handle: (@Composable
                     is ItemState.Failed -> "${s.message.title}. ${s.message.body}" to true
                 }
                 Text(text, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (item.state is ItemState.Locked) TonalButton("Enter password", onUnlock, Modifier.padding(top = Space.xs))
+                if (item.state is ItemState.Locked) SecondaryButton("Enter password", onUnlock, Modifier.padding(top = Space.xs))
             }
-            if (details != null && item.state is ItemState.Ready) ActionIcon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "Hide pages" else "Choose pages", { open = !open })
-            ActionIcon(Icons.Rounded.Close, "Remove ${item.name}", { vm.remove(item.key) })
+            if (details != null && item.state is ItemState.Ready) ActionIcon(if (open) Ic.ChevronUp else Ic.ChevronDown, if (open) "Hide pages" else "Choose pages", { open = !open })
+            ActionIcon(Ic.Close, "Remove ${item.name}", { vm.remove(item.key) })
         }
         if (open && details != null) (item.state as? ItemState.Ready)?.let { details(it) }
     }
@@ -272,51 +283,74 @@ fun MergeScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
     val parsed = ready.map { (i, s) -> Triple(i, s, pagesOf(i.range, s.sizes.size)) }
     val problem = status(vm.items) ?: parsed.firstOrNull { it.third.second != null }?.let { "${it.first.name}: ${it.third.second}" }
     val pages = parsed.sumOf { it.third.first?.size ?: 0 }
-    AppScaffold("Merge PDF", nav::back, if (vm.items.isEmpty()) null else "${vm.items.size} files", bottomBar = {
+    val result = parsed.flatMap { (_, s, pp) -> pp.first.orEmpty().map { s to it } }
+    var viewing by rememberSaveable { mutableIntStateOf(-1) }
+    if (viewing in result.indices) PagesDialog("Result", result.size, viewing, { result[it].let { (s, page) -> s.sizes[page].run { width / height } } }, { viewing = -1 }) { i -> result.getOrNull(i)?.let { (s, page) -> SourcePage(s.doc.file, page) } }
+    AppScaffold(tool.tool.title, nav::back, if (vm.items.isEmpty()) null else "${vm.items.size} ${if (vm.items.size == 1) "file" else "files"}", bottomBar = {
         if (vm.items.isNotEmpty()) ExportBar(problem ?: if (vm.items.size < 2) "Add at least one more file" else "$pages pages in total", "Merge", {
             val refs = parsed.flatMapIndexed { n, (_, _, p) -> p.first!!.map { PageRef.Source(n, it) } }
             tool.submit(NewJob(name, JobSpec.Assemble(parsed.map { it.second.doc.source }, refs, name)), nav::job)
         }, problem == null && vm.items.size > 1 && name.isNotBlank(), tool.busy)
     }) { p ->
         if (vm.items.isEmpty()) {
-            EmptyState(tool.tool.icon, "Join PDFs in any order", "Add two or more documents. You can pick single pages from each of them.", Modifier.padding(p).padding(top = 48.dp)) {
-                PrimaryButton("Choose PDFs", add, icon = Icons.Rounded.Add)
+            Column(Modifier.fillMaxSize().padding(p).padding(Space.l)) {
+                ToolIntro(tool.tool) { PrimaryButton("Choose PDFs", add, icon = Ic.Add) }
+                Text("Add two or more documents. Put them in any order, and pick single pages from each of them if you like.", Modifier.padding(Space.l), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             return@AppScaffold
         }
         val list = rememberLazyListState()
         val reorder = rememberReorderableLazyListState(list) { from, to -> vm.move(from.index, to.index) }
-        Box(Modifier.fillMaxSize().padding(p), Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = Space.column), list, PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                items(vm.items, key = { it.key }) { item ->
-                    ReorderableItem(reorder, item.key) {
-                        DocItemRow(item, vm, {
-                            Box(Modifier.draggableHandle().size(Space.touch).semantics { contentDescription = "Drag to reorder ${item.name}" }, Alignment.Center) { Icon(Icons.Rounded.DragHandle, null) }
-                        }, { unlocking = item }) { s -> PageChooser(item, s, vm) }
-                    }
-                }
-                item(key = "add") { TonalButton("Add more files", add, Modifier.fillMaxWidth(), Icons.Rounded.Add) }
-                item(key = "name") { NameField(name, { name = it }) }
-                if (pages > 0) {
-                    item(key = "preview") { SectionHeader("Result") }
-                    item(key = "strip") {
-                        val all = parsed.flatMap { (_, s, pp) -> pp.first.orEmpty().map { s to it } }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                            itemsIndexed(all) { n, (s, page) ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(Modifier.height(112.dp), Alignment.Center) {
-                                        PageImage(s.doc.file, page, Modifier.height(108.dp).aspectRatio(s.sizes[page].run { width / height }.coerceIn(.2f, 4f)).border(1.dp, MaterialTheme.colorScheme.outlineVariant))
-                                    }
-                                    Text("${n + 1}", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
+
+        @Composable
+        fun tile(n: Int, modifier: Modifier) {
+            val (s, page) = result[n]
+            PdfPageThumbnail(s.doc.file, page, s.sizes[page], true, MaterialTheme.extra.manage.ink, "${n + 1}", modifier.clickable(onClickLabel = "Enlarge") { viewing = n })
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(p)) {
+            val wide = maxWidth >= 700.dp
+            Row {
+                LazyColumn(Modifier.weight(1f), list, PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    itemsIndexed(vm.items, key = { _, i -> i.key }) { n, item ->
+                        ReorderableItem(reorder, item.key) {
+                            DocItemRow(item, vm, {
+                                Box(Modifier.draggableHandle().size(Space.touch).semantics {
+                                    contentDescription = "Drag to reorder ${item.name}"
+                                    customActions = listOfNotNull(
+                                        if (n > 0) CustomAccessibilityAction("Move up") { vm.move(n, n - 1); true } else null,
+                                        if (n < vm.items.lastIndex) CustomAccessibilityAction("Move down") { vm.move(n, n + 1); true } else null,
+                                    )
+                                }, Alignment.Center) { Icon(Ic.Drag, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }, { unlocking = item }) { s -> PageChooser(item, s, vm) }
                         }
                     }
+                    item(key = "add") { SecondaryButton("Add more files", add, Modifier.fillMaxWidth(), Ic.Add) }
+                    item(key = "name") { NameField(name, { name = it }) }
+                    if (!wide && result.isNotEmpty()) {
+                        item(key = "preview") { SectionHeader("Result", icon = Ic.Merge) { Text("Tap to enlarge", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                        item(key = "strip") { LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) { items(result.size) { n -> tile(n, Modifier.width(124.dp)) } } }
+                    }
+                }
+                if (wide) {
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(132.dp), Modifier.weight(1.1f).fillMaxHeight().background(MaterialTheme.extra.canvas), contentPadding = PaddingValues(Space.l),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s),
+                    ) { items(result.size) { n -> tile(n, Modifier) } }
                 }
             }
         }
     }
 }
+
+/** Large pages over the whole screen. */
+@Composable
+fun PagesDialog(title: String, count: Int, start: Int, ratio: (Int) -> Float, onClose: () -> Unit, page: @Composable (Int) -> Unit) =
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        AppScaffold(title, onClose) { p ->
+            Box(Modifier.fillMaxSize().padding(p).background(MaterialTheme.extra.canvas)) { PreviewPager(count, ratio, { "Page ${it + 1} of $count" }, rememberPagerState(start) { count }, page) }
+        }
+    }
 
 @Composable
 private fun PageChooser(item: DocItem, s: ItemState.Ready, vm: DocListViewModel) {
@@ -352,7 +386,7 @@ private fun PageChooser(item: DocItem, s: ItemState.Ready, vm: DocListViewModel)
 
 enum class BatchOp(val label: String, val suffix: String) {
     COMPRESS("Compress", "compressed"), IMAGES("To pictures", ""), EXTRACT("Extract pages", "pages"), WATERMARK("Watermark", "watermark"),
-    NUMBERS("Page numbers", "numbered"), PICTURES("Pictures to PDF", "")
+    NUMBERS("Page numbers", "numbered"), GRAYSCALE("Grayscale", "gray"), PICTURES("Pictures to PDF", "")
 }
 
 @Composable
@@ -402,34 +436,36 @@ fun BatchScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
             BatchOp.EXTRACT -> splits[i].second.first.let { g -> FileNames.splitNames(FileNames.sanitize(d.baseName), g).zip(g) { a, b -> NamedPages(a, b) } }.let { JobSpec.Split(d.source, it, n) }
             BatchOp.WATERMARK -> JobSpec.Stamp(d.source, null, watermark = mark.value, outputName = n)
             BatchOp.NUMBERS -> JobSpec.Stamp(d.source, null, numbers = numbers.value, outputName = n)
+            BatchOp.GRAYSCALE -> JobSpec.Grayscale(d.source, n)
             BatchOp.PICTURES -> error("handled above")
         })
     }
     val count = if (op == BatchOp.PICTURES) pictures.value.size else vm.items.size
-    AppScaffold("Batch processing", nav::back, bottomBar = {
+    AppScaffold(tool.tool.title, nav::back, bottomBar = {
         ExportBar(problem ?: "$count ${if (count == 1) "job" else "jobs"}, one after another", "Start", { tool.submit(jobs(), nav::job) }, problem == null, tool.busy)
     }) { p ->
-        SplitLayout(Modifier.padding(p), null) {
-            Group("What should be done?") { ChoiceRow(BatchOp.entries, op, { it.label }, { op = it }) }
+        Workspace(listOf(ToolTab("", Ic.Batch) {
+            SettingsCard("What should be done?") { ChoiceRow(BatchOp.entries, op, { it.label }, { op = it }) }
             when (op) {
-                BatchOp.COMPRESS -> CompressPanel(compress.value) { compress.value = it }
-                BatchOp.IMAGES -> ToImagesPanel(images.value) { images.value = it }
-                BatchOp.EXTRACT -> SplitPanel(split.value, { split.value = it }, splits.firstOrNull { it.second.second != null }?.second?.second)
-                BatchOp.WATERMARK -> WatermarkPanel(mark.value, { mark.value = it }, tool)
-                BatchOp.NUMBERS -> NumbersPanel(numbers.value) { numbers.value = it }
-                BatchOp.PICTURES -> Notice("Each picture becomes its own ${Region.current.paper.label} document. Use “Images to PDF” to put several pictures into one file.")
+                BatchOp.COMPRESS -> SettingsCard("Compression") { CompressFields(compress.value) { compress.value = it } }
+                BatchOp.IMAGES -> SettingsCard("Pictures") { ToImagesFields(images.value) { images.value = it } }
+                BatchOp.EXTRACT -> SettingsCard("How to split") { SplitFields(split.value, { split.value = it }, splits.firstOrNull { it.second.second != null }?.second?.second) }
+                BatchOp.WATERMARK -> for (t in watermarkParts(mark.value, { mark.value = it }, tool)) SettingsCard(t.title) { t.content(this) }
+                BatchOp.NUMBERS -> for (t in numbersParts(numbers.value) { numbers.value = it }) SettingsCard(t.title) { t.content(this) }
+                BatchOp.GRAYSCALE -> Notice("All colors become shades of gray. Text stays text.")
+                BatchOp.PICTURES -> Notice("Each picture becomes its own ${Region.current.paper.label} document. Use “Image to PDF” to put several pictures into one file.")
             }
-            SectionHeader("Files", action = { TonalButton("Add", if (op == BatchOp.PICTURES) ::pickPictures else add, icon = Icons.Rounded.Add) })
+            SectionHeader("Files", action = { SecondaryButton("Add", if (op == BatchOp.PICTURES) ::pickPictures else add, icon = Ic.Add) })
             if (op == BatchOp.PICTURES) {
                 for (i in pictures.value) Panel {
                     Row(Modifier.padding(start = Space.m), verticalAlignment = Alignment.CenterVertically) {
                         Text(i.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                        ActionIcon(Icons.Rounded.Close, "Remove ${i.name}", { pictures.update { l -> l.filter { it.id != i.id } } })
+                        ActionIcon(Ic.Close, "Remove ${i.name}", { pictures.update { l -> l.filter { it.id != i.id } } })
                     }
                 }
             } else if (vm.items.isEmpty()) {
-                EmptyState(Icons.Rounded.PictureAsPdf, "No files yet", "Add the PDFs you want to process together.")
+                EmptyState(Ic.Document, "No files yet", "Add the PDFs you want to process together.")
             } else for (item in vm.items) DocItemRow(item, vm, null, { unlocking = item })
-        }
+        }), Modifier.padding(p).consumeWindowInsets(p), null)
     }
 }

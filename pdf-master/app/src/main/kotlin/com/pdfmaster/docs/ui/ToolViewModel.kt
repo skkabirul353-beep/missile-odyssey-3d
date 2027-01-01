@@ -28,6 +28,7 @@ import com.pdfmaster.docs.data.WorkingDoc
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +41,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
-import javax.inject.Inject
 
 /** What is needed before a tool can work with a document. */
 sealed interface Gate {
@@ -97,9 +97,13 @@ class ToolViewModel @Inject constructor(
     private var opening: Job? = null
     private val forms = HashMap<String, Form<*>>()
 
+    /** Document this tool was started with, if any. */
+    val startDocument: String? get() = saved["doc"]
+
     init {
         val doc: String? = saved["doc"]
-        if (doc != null) open(doc) else gate = Gate.Pick
+        // A damaged file must not be opened the normal way first.
+        if (doc != null && tool != Tool.REPAIR) open(doc) else gate = Gate.Pick
     }
 
     /** Permission the document's author must have granted for this tool. */

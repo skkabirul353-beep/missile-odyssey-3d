@@ -2,15 +2,14 @@ package com.pdfmaster.docs.ui.viewer
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,6 +37,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -49,25 +49,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Toc
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Draw
-import androidx.compose.material.icons.rounded.FitScreen
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,9 +65,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -124,7 +107,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pdfmaster.core.domain.PageRanges
+import com.pdfmaster.core.domain.ErrorCode
+import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.RectPt
 import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.engine.OutlineEntry
 import com.pdfmaster.core.engine.PageText
@@ -148,23 +133,20 @@ import com.pdfmaster.docs.ui.components.LoadingState
 import com.pdfmaster.docs.ui.components.PasswordDialog
 import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.TextDialog
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
-import com.pdfmaster.core.domain.ErrorCode
-import com.pdfmaster.core.domain.PdfMasterException
-import com.pdfmaster.core.domain.RectPt
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 enum class Fit { WIDTH, PAGE, ACTUAL }
 
@@ -486,21 +468,21 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
         AnimatedVisibility(!full) {
             if (searchOpen) SearchBar(vm, view) { searchOpen = false; vm.endSearch() }
             else AppBar(doc.name, nav::back) {
-                ActionIcon(Icons.Rounded.Search, "Search", { searchOpen = true })
-                ActionIcon(Icons.Rounded.Share, "Share", { nav.share(listOf(doc.docId)) })
+                ActionIcon(Ic.Search, "Search", { searchOpen = true })
+                ActionIcon(Ic.Share, "Share", { nav.share(listOf(doc.docId)) })
                 Box {
-                    ActionIcon(Icons.Rounded.MoreVert, "More", { menu = true })
+                    ActionIcon(Ic.More, "More", { menu = true })
                     DropdownMenu(menu, { menu = false }) {
                         @Composable
                         fun item(t: String, icon: androidx.compose.ui.graphics.vector.ImageVector, f: () -> Unit) =
                             DropdownMenuItem({ Text(t) }, { menu = false; f() }, leadingIcon = { Icon(icon, null) })
-                        item("Fit width", Icons.Rounded.SwapHoriz) { view.fit(Fit.WIDTH) }
-                        item("Fit page", Icons.Rounded.FitScreen) { view.fit(Fit.PAGE) }
-                        item("Actual size", Icons.Rounded.Fullscreen) { view.fit(Fit.ACTUAL) }
-                        item(if (view.horizontal) "Scroll vertically" else "Read page by page", if (view.horizontal) Icons.Rounded.SwapVert else Icons.Rounded.SwapHoriz) { view.flip(!view.horizontal) }
-                        item("Full screen", Icons.Rounded.Fullscreen) { full = true }
-                        item("Go to page", Icons.Rounded.KeyboardArrowDown) { sheet = "goto" }
-                        if (vm.outline.isNotEmpty()) item("Contents", Icons.AutoMirrored.Rounded.Toc) { sheet = "toc" }
+                        item("Fit width", Ic.SwapHoriz) { view.fit(Fit.WIDTH) }
+                        item("Fit page", Ic.FitPage) { view.fit(Fit.PAGE) }
+                        item("Actual size", Ic.Fullscreen) { view.fit(Fit.ACTUAL) }
+                        item(if (view.horizontal) "Scroll vertically" else "Read page by page", if (view.horizontal) Ic.SwapVert else Ic.SwapHoriz) { view.flip(!view.horizontal) }
+                        item("Full screen", Ic.Fullscreen) { full = true }
+                        item("Go to page", Ic.ChevronDown) { sheet = "goto" }
+                        if (vm.outline.isNotEmpty()) item("Contents", Ic.Contents) { sheet = "toc" }
                     }
                 }
             }
@@ -514,11 +496,11 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
                 Surface(Modifier.align(Alignment.TopCenter).padding(Space.m), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
                     Row(Modifier.padding(start = Space.l), verticalAlignment = Alignment.CenterVertically) {
                         Text("${s.range.last - s.range.first + 1} characters", color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium)
-                        if (doc.permissions.extract) ActionIcon(Icons.Rounded.ContentCopy, "Copy text", {
+                        if (doc.permissions.extract) ActionIcon(Ic.Copy, "Copy text", {
                             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Text", s.text.text.substring(s.range).replace("\r\n", "\n")))
                             vm.selection = null
                         }, tint = MaterialTheme.colorScheme.inverseOnSurface) else Text("  Copying isn’t allowed by the author", color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelSmall)
-                        ActionIcon(Icons.Rounded.Close, "End selection", { vm.selection = null }, tint = MaterialTheme.colorScheme.inverseOnSurface)
+                        ActionIcon(Ic.Close, "End selection", { vm.selection = null }, tint = MaterialTheme.colorScheme.inverseOnSurface)
                     }
                 }
             }
@@ -526,10 +508,10 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
         AnimatedVisibility(!full) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = Space.s), Arrangement.SpaceAround) {
-                    LabeledAction(Icons.Rounded.GridView, "Pages", { sheet = "pages" })
-                    LabeledAction(Icons.Rounded.Draw, "Annotate", { nav.tool(Tool.ANNOTATE, doc.docId) })
-                    LabeledAction(Icons.Rounded.Dashboard, "Organize", { nav.tool(Tool.ORGANIZE, doc.docId) })
-                    LabeledAction(Icons.Rounded.MoreVert, "All tools", { sheet = "tools" })
+                    LabeledAction(Ic.Grid, "Pages", { sheet = "pages" })
+                    LabeledAction(Ic.Annotate, "Annotate", { nav.tool(Tool.ANNOTATE, doc.docId) })
+                    LabeledAction(Ic.Organize, "Organize", { nav.tool(Tool.ORGANIZE, doc.docId) })
+                    LabeledAction(Ic.More, "All tools", { sheet = "tools" })
                 }
             }
         }
@@ -579,7 +561,7 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
 @Composable
 private fun AppBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) = androidx.compose.material3.TopAppBar(
     { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
-    navigationIcon = { ActionIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack) }, actions = { actions() },
+    navigationIcon = { ActionIcon(Ic.Back, "Back", onBack) }, actions = { actions() },
     colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
 )
 
@@ -602,8 +584,8 @@ private fun SearchBar(vm: ViewerViewModel, view: Viewport, onClose: () -> Unit) 
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.step(1) }),
         )
-        ActionIcon(Icons.Rounded.KeyboardArrowUp, "Previous result", { vm.step(-1) }, vm.hits.isNotEmpty())
-        ActionIcon(Icons.Rounded.KeyboardArrowDown, "Next result", { vm.step(1) }, vm.hits.isNotEmpty())
+        ActionIcon(Ic.ChevronUp, "Previous result", { vm.step(-1) }, vm.hits.isNotEmpty())
+        ActionIcon(Ic.ChevronDown, "Next result", { vm.step(1) }, vm.hits.isNotEmpty())
     }
 }
 

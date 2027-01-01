@@ -202,3 +202,22 @@ object PageTransform {
         )
     }
 }
+
+/**
+ * The part of an unrotated page box that shows as [frame] once the page is turned by [rotation] degrees clockwise.
+ * [frame] uses fractions from the top-left corner of the displayed page; the result has its origin at the bottom left.
+ */
+fun cropBox(box: PageBox, frame: RectPt): PageBox {
+    val l = frame.left.coerceIn(0f, 1f)
+    val t = frame.top.coerceIn(0f, 1f)
+    val r = frame.right.coerceIn(0f, 1f)
+    val b = frame.bottom.coerceIn(0f, 1f)
+    // Left, bottom, right and top as fractions of the unrotated box, measured from its bottom-left corner.
+    val f = when (normalizeRotation(box.rotation)) {
+        90 -> floatArrayOf(t, l, b, r)
+        180 -> floatArrayOf(1 - r, t, 1 - l, b)
+        270 -> floatArrayOf(1 - b, 1 - r, 1 - t, 1 - l)
+        else -> floatArrayOf(l, 1 - b, r, 1 - t)
+    }
+    return PageBox(box.x + f[0] * box.width, box.y + f[1] * box.height, (f[2] - f[0]) * box.width, (f[3] - f[1]) * box.height, box.rotation)
+}

@@ -35,31 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.StickyNote2
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.ArrowOutward
-import androidx.compose.material.icons.rounded.Brush
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.CropSquare
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FormatUnderlined
-import androidx.compose.material.icons.rounded.Gesture
-import androidx.compose.material.icons.rounded.Highlight
-import androidx.compose.material.icons.rounded.HorizontalRule
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.StrikethroughS
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -89,6 +64,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -151,6 +127,7 @@ import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.SliderRow
 import com.pdfmaster.docs.ui.components.TextDialog
 import com.pdfmaster.docs.ui.components.ToggleRow
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.ui.tools.DocGate
@@ -159,15 +136,10 @@ import com.pdfmaster.docs.ui.viewer.Viewport
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -175,12 +147,19 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.serializer
 
 enum class Pen(val label: String, val icon: ImageVector) {
-    SELECT("Move", Icons.Rounded.PanTool), TEXT("Text", Icons.Rounded.TextFields), INK("Pen", Icons.Rounded.Brush),
-    HIGHLIGHT("Highlight", Icons.Rounded.Highlight), UNDERLINE("Underline", Icons.Rounded.FormatUnderlined), STRIKE("Strike", Icons.Rounded.StrikethroughS),
-    ERASER("Eraser", Icons.Rounded.CleaningServices), SIGN("Sign", Icons.Rounded.Gesture), IMAGE("Picture", Icons.Rounded.Image), NOTE("Note", Icons.AutoMirrored.Rounded.StickyNote2),
-    RECTANGLE("Rectangle", Icons.Rounded.CropSquare), ELLIPSE("Circle", Icons.Rounded.RadioButtonUnchecked), ARROW("Arrow", Icons.Rounded.ArrowOutward), LINE("Line", Icons.Rounded.HorizontalRule);
+    SELECT("Move", Ic.Cursor), TEXT("Text", Ic.Text), INK("Pen", Ic.Pen),
+    HIGHLIGHT("Highlight", Ic.Highlighter), UNDERLINE("Underline", Ic.Underline), STRIKE("Strike", Ic.Strike),
+    ERASER("Eraser", Ic.Eraser), SIGN("Sign", Ic.Sign), IMAGE("Picture", Ic.Picture), NOTE("Note", Ic.Note),
+    RECTANGLE("Rectangle", Ic.Rectangle), ELLIPSE("Circle", Ic.Circle), ARROW("Arrow", Ic.Arrow), LINE("Line", Ic.Line);
 
     val shape: ShapeKind? get() = when (this) { RECTANGLE -> ShapeKind.RECTANGLE; ELLIPSE -> ShapeKind.ELLIPSE; ARROW -> ShapeKind.ARROW; LINE -> ShapeKind.LINE; else -> null }
     val markup: MarkupKind? get() = when (this) { HIGHLIGHT -> MarkupKind.HIGHLIGHT; UNDERLINE -> MarkupKind.UNDERLINE; STRIKE -> MarkupKind.STRIKE; else -> null }
@@ -435,9 +414,9 @@ private fun Editor(vm: AnnotateViewModel, file: File) {
     AppScaffold(
         "Annotate", nav::back, "Saved automatically",
         actions = {
-            ActionIcon(Icons.AutoMirrored.Rounded.Undo, "Undo", vm::undo, vm.history.canUndo)
-            ActionIcon(Icons.AutoMirrored.Rounded.Redo, "Redo", vm::redo, vm.history.canRedo)
-            ActionIcon(Icons.Rounded.Close, "Discard changes", { dialog = "discard" }, !vm.isEmpty)
+            ActionIcon(Ic.Undo, "Undo", vm::undo, vm.history.canUndo)
+            ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)
+            ActionIcon(Ic.Close, "Discard changes", { dialog = "discard" }, !vm.isEmpty)
             TextButton({ dialog = "name" }, enabled = !vm.isEmpty && !vm.busy, modifier = Modifier.testTag("export")) { Text("Save") }
         },
         bottomBar = {
@@ -447,8 +426,8 @@ private fun Editor(vm: AnnotateViewModel, file: File) {
                     if (cur != null) SelectionPanel(vm, cur, panel, { panel = !panel }) { dialog = "edit" }
                     else if (panel && vm.pen.hasStyle) StylePanel(vm)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.xs)) {
-                        LabeledAction(Icons.Rounded.ViewCarousel, "Pages", { thumbs = !thumbs }, selected = thumbs)
-                        if (vm.pen.hasStyle && cur == null) LabeledAction(Icons.Rounded.Tune, "Style", { panel = !panel }, selected = panel)
+                        LabeledAction(Ic.Pages, "Pages", { thumbs = !thumbs }, selected = thumbs)
+                        if (vm.pen.hasStyle && cur == null) LabeledAction(Ic.Tune, "Style", { panel = !panel }, selected = panel)
                         for (p in Pen.entries) LabeledAction(p.icon, p.label, {
                             vm.selected = null
                             when (p) {
@@ -477,9 +456,9 @@ private fun Editor(vm: AnnotateViewModel, file: File) {
             }
             Surface(Modifier.align(Alignment.BottomCenter).padding(Space.s), RoundedCornerShape(50), MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ActionIcon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous page", { vm.open(vm.page - 1) }, vm.page > 0)
+                    ActionIcon(Ic.ChevronLeft, "Previous page", { vm.open(vm.page - 1) }, vm.page > 0)
                     Text("${vm.page + 1} / ${vm.sizes.size}", Modifier.clickable { dialog = "about" }, style = MaterialTheme.typography.labelLarge)
-                    ActionIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next page", { vm.open(vm.page + 1) }, vm.page < vm.sizes.lastIndex)
+                    ActionIcon(Ic.ChevronRight, "Next page", { vm.open(vm.page + 1) }, vm.page < vm.sizes.lastIndex)
                 }
             }
         }
@@ -538,11 +517,11 @@ private fun TextStyleControls(e: TextElement, onChange: (TextElement) -> Unit) =
 @Composable
 private fun SelectionPanel(vm: AnnotateViewModel, e: OverlayElement, open: Boolean, onToggle: () -> Unit, onEdit: () -> Unit) = Column(Modifier.padding(horizontal = Space.m).widthIn(max = Space.column)) {
     Row {
-        if (e is TextElement || e is NoteElement) LabeledAction(Icons.Rounded.Edit, "Edit", onEdit)
-        LabeledAction(Icons.Rounded.Tune, "Style", onToggle, selected = open)
-        LabeledAction(Icons.Rounded.ContentCopy, "Duplicate", vm::duplicateSelected)
-        LabeledAction(Icons.Rounded.Delete, "Delete", vm::deleteSelected)
-        LabeledAction(Icons.Rounded.Close, "Done", { vm.selected = null })
+        if (e is TextElement || e is NoteElement) LabeledAction(Ic.Edit, "Edit", onEdit)
+        LabeledAction(Ic.Tune, "Style", onToggle, selected = open)
+        LabeledAction(Ic.Copy, "Duplicate", vm::duplicateSelected)
+        LabeledAction(Ic.Delete, "Delete", vm::deleteSelected)
+        LabeledAction(Ic.Close, "Done", { vm.selected = null })
     }
     if (!open) return@Column
     val rotatable = e is TextElement || e is ImageElement
@@ -838,7 +817,7 @@ private fun SignatureDialog(vm: AnnotateViewModel, onDone: () -> Unit) {
                                 drawImageFit(it, k)
                             }
                         }
-                        ActionIcon(Icons.Rounded.Delete, "Delete saved signature", { vm.signatures.delete(f); savedOnes = vm.signatures.list() })
+                        ActionIcon(Ic.Delete, "Delete saved signature", { vm.signatures.delete(f); savedOnes = vm.signatures.list() })
                     }
                 }
             }

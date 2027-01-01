@@ -1,14 +1,20 @@
 package com.pdfmaster.docs.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -29,19 +35,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -83,10 +82,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pdfmaster.docs.ui.UserMessage
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
 
+/** Slim bar: title, an optional line of detail, and the few actions a screen needs all the time. */
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) = TopAppBar(
+    title = {
+        Column {
+            Text(title, style = if (onBack == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            }
+        }
+    },
+    navigationIcon = { if (onBack != null) ActionIcon(Ic.Back, "Back", onBack) },
+    actions = actions, expandedHeight = 56.dp,
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
+)
+
 @Composable
 fun AppScaffold(
     title: String,
@@ -98,26 +114,20 @@ fun AppScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                        if (subtitle != null) {
-                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                        }
-                    }
-                },
-                navigationIcon = { if (onBack != null) ActionIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack) },
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
-            )
-        },
+        topBar = { AppTopBar(title, onBack, subtitle, actions) },
         bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
         content = content,
     )
+}
+
+/** Gives way a little under the finger. Stands still when the system's animations are turned off. */
+@Composable
+fun Modifier.pressScale(source: InteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val k by animateFloatAsState(if (pressed) 0.97f else 1f, tween(120), label = "press")
+    return graphicsLayer { scaleX = k; scaleY = k }
 }
 
 @Composable
@@ -180,7 +190,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
     androidx.compose.material3.FilledTonalButton(
         onClick, modifier.heightIn(min = Space.touch), enabled = enabled, shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
@@ -196,9 +206,10 @@ fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 /** Fixed bar that always names the result of the main action. */
 @Composable
 fun ExportBar(hint: String?, label: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
-            Modifier.navigationBarsPadding().padding(horizontal = Space.l, vertical = Space.m),
+            Modifier.navigationBarsPadding().padding(horizontal = Space.l, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m),
         ) {
             Text(
@@ -211,19 +222,25 @@ fun ExportBar(hint: String?, label: String, onClick: () -> Unit, enabled: Boolea
 }
 
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, action: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+        }
         Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         action?.invoke()
     }
 }
 
+/** Card with a fine border. Reacts to touch when it can be tapped. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.medium
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     if (onClick != null) {
-        Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow, border = border) { Column(content = content) }
+        val source = remember { MutableInteractionSource() }
+        Surface(onClick, modifier.fillMaxWidth().pressScale(source), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow, border = border, interactionSource = source) { Column(content = content) }
     } else {
         Surface(modifier.fillMaxWidth(), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow, border = border) { Column(content = content) }
     }
@@ -231,7 +248,7 @@ fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content:
 
 /** Settings group with a title inside one panel. */
 @Composable
-fun Group(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsCard(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Panel(modifier) {
         Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
@@ -240,10 +257,17 @@ fun Group(title: String, modifier: Modifier = Modifier, content: @Composable Col
     }
 }
 
+/** All options side by side, in more lines when needed. With [scroll] they stay in one line that can be moved. */
 @Composable
-fun <T> ChoiceRow(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        for (o in options) ChoiceChip(label(o), o == selected) { onSelect(o) }
+fun <T> ChoiceRow(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, scroll: Boolean = false, icon: (T) -> ImageVector? = { null }) {
+    if (scroll) {
+        Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            for (o in options) ChoiceChip(label(o), o == selected, icon = icon(o)) { onSelect(o) }
+        }
+    } else {
+        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            for (o in options) ChoiceChip(label(o), o == selected, icon = icon(o)) { onSelect(o) }
+        }
     }
 }
 
@@ -316,7 +340,7 @@ fun PasswordField(value: String, onChange: (String) -> Unit, label: String, modi
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         trailingIcon = {
-            ActionIcon(if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (visible) "Hide password" else "Show password", { visible = !visible })
+            ActionIcon(if (visible) Ic.EyeOff else Ic.Eye, if (visible) "Hide password" else "Show password", { visible = !visible })
         },
     )
 }
@@ -326,7 +350,7 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = false
     val bg = if (warning) MaterialTheme.extra.warningContainer else MaterialTheme.colorScheme.secondaryContainer
     val fg = if (warning) MaterialTheme.extra.onWarningContainer else MaterialTheme.colorScheme.onSecondaryContainer
     Row(modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(bg).padding(Space.m), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(if (warning) Icons.Rounded.WarningAmber else Icons.Rounded.Info, null, Modifier.size(20.dp), tint = fg)
+        Icon(if (warning) Ic.Warning else Ic.Info, null, Modifier.size(20.dp), tint = fg)
         Text(text, style = MaterialTheme.typography.bodySmall, color = fg)
     }
 }
@@ -360,7 +384,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 @Composable
 fun ErrorState(message: UserMessage, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.Center, Alignment.CenterHorizontally) {
-        EmptyState(Icons.Rounded.WarningAmber, message.title, message.body, action = action)
+        EmptyState(Ic.Warning, message.title, message.body, action = action)
     }
 }
 
@@ -427,7 +451,7 @@ fun ColorRow(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
                 Alignment.Center,
             ) {
                 Surface(Modifier.size(size), CircleShape, Color(c), border = BorderStroke(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                    if (on) Box(Modifier.fillMaxSize(), Alignment.Center) { Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = if (i == 1 || i == 4) Color.Black else Color.White) }
+                    if (on) Box(Modifier.fillMaxSize(), Alignment.Center) { Icon(Ic.Check, null, Modifier.size(18.dp), tint = if (i == 1 || i == 4) Color.Black else Color.White) }
                 }
             }
         }
@@ -443,10 +467,34 @@ fun FoldSection(title: String, initiallyOpen: Boolean = false, content: @Composa
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+            Icon(if (open) Ic.ChevronUp else Ic.ChevronDown, null)
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(start = Space.l, end = Space.l, bottom = Space.l), verticalArrangement = Arrangement.spacedBy(Space.m), content = content)
         }
+    }
+}
+
+/** A chip that is on or off by itself. */
+@Composable
+fun ToggleChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) c.primaryContainer else c.surfaceContainerHigh).toggleable(on, role = Role.Checkbox, onValueChange = onChange).padding(horizontal = 14.dp, vertical = 10.dp),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+    ) {
+        if (on) Icon(Ic.Check, null, Modifier.size(18.dp), tint = c.onPrimaryContainer)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimaryContainer else c.onSurface)
+    }
+}
+
+/** A small whole number with buttons for one more and one less. */
+@Composable
+fun Stepper(title: String, value: Int, range: IntRange, onChange: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), verticalAlignment = Alignment.CenterVertically) {
+        ActionIcon(Ic.Minus, "Fewer ${title.lowercase()}", { onChange(value - 1) }, enabled = value > range.first)
+        Text("$value", Modifier.widthIn(min = 36.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        ActionIcon(Ic.Add, "More ${title.lowercase()}", { onChange(value + 1) }, enabled = value < range.last)
     }
 }

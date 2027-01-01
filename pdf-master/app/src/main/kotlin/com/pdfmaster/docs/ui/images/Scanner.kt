@@ -36,18 +36,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FlashOff
-import androidx.compose.material.icons.rounded.FlashOn
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,13 +81,15 @@ import com.pdfmaster.docs.ui.components.AppScaffold
 import com.pdfmaster.docs.ui.components.EmptyState
 import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.PrimaryButton
-import com.pdfmaster.docs.ui.components.TonalButton
+import com.pdfmaster.docs.ui.components.SecondaryButton
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import java.util.concurrent.Executors
+import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.min
 
 @Composable
 fun ScannerCamera(vm: ImagesViewModel, photos: () -> Unit, onClose: () -> Unit) {
@@ -115,7 +113,7 @@ fun ScannerCamera(vm: ImagesViewModel, photos: () -> Unit, onClose: () -> Unit) 
     } else {
         LaunchedEffect(vm.images.size, vm.loading) { if (vm.images.size > before && vm.loading == 0) onClose() }
         AppScaffold("Scan document", onClose) { p ->
-            EmptyState(Icons.Rounded.PhotoCamera, "Camera access is needed to scan", "The camera is only used while this screen is open. You can also turn existing photos into scans.", Modifier.padding(p).padding(top = 48.dp)) {
+            EmptyState(Ic.Camera, "Camera access is needed to scan", "The camera is only used while this screen is open. You can also turn existing photos into scans.", Modifier.padding(p).padding(top = 48.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.m), horizontalAlignment = Alignment.CenterHorizontally) {
                     PrimaryButton("Allow camera", {
                         // After a second refusal Android no longer shows its dialog, only the settings page helps.
@@ -123,7 +121,7 @@ fun ScannerCamera(vm: ImagesViewModel, photos: () -> Unit, onClose: () -> Unit) 
                             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                         } else ask.launch(Manifest.permission.CAMERA)
                     })
-                    TonalButton("Use photos instead", photos, icon = Icons.Rounded.PhotoLibrary)
+                    SecondaryButton("Use photos instead", photos, icon = Ic.Picture)
                 }
             }
         }
@@ -225,12 +223,12 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
 
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            ActionIcon(Icons.Rounded.Close, "Close camera", onDone, tint = Color.White)
+            ActionIcon(Ic.Close, "Close camera", onDone, tint = Color.White)
             Text(
                 if (failed) "Camera not available" else if (quad != null) "Paper found" else "Place the paper on a darker surface",
                 Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            if (camera?.cameraInfo?.hasFlashUnit() == true) ActionIcon(if (torch) Icons.Rounded.FlashOn else Icons.Rounded.FlashOff, if (torch) "Turn light off" else "Turn light on", {
+            if (camera?.cameraInfo?.hasFlashUnit() == true) ActionIcon(if (torch) Ic.Flash else Ic.FlashOff, if (torch) "Turn light off" else "Turn light on", {
                 torch = !torch
                 camera?.cameraControl?.enableTorch(torch)
             }, tint = Color.White) else Box(Modifier.size(Space.touch))
@@ -255,7 +253,7 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.l), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            ActionIcon(Icons.Rounded.PhotoLibrary, "Add photos", photos, tint = Color.White)
+            ActionIcon(Ic.Picture, "Add photos", photos, tint = Color.White)
             Box(
                 Modifier.size(76.dp).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape).background(if (failed) Color.Gray else Color.White)
                     .clickable(!taking && !failed, "Take photo", Role.Button) { shoot() }

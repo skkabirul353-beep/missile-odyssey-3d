@@ -203,3 +203,15 @@ class CardPlannerTest {
         assertEquals(0, CardPlanner.marks(p, CardMarks.NONE).size)
     }
 }
+
+class CropBoxTest {
+    /** A frame in the displayed top-left quarter must show the same quarter for every rotation. */
+    @Test fun `frames follow the page rotation`() {
+        val f = RectPt(0f, 0f, 0.5f, 0.25f)
+        fun box(r: Int) = cropBox(PageBox(10f, 20f, 200f, 400f, r), f)
+        assertEquals(PageBox(10f, 320f, 100f, 100f, 0), box(0))
+        assertEquals(PageBox(10f, 20f, 50f, 200f, 90), box(90))
+        assertEquals(PageBox(110f, 20f, 100f, 100f, 180), box(180))
+        assertEquals(PageBox(160f, 220f, 50f, 200f, 270), box(270))
+    }
+}

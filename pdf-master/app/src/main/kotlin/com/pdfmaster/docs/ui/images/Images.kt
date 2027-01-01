@@ -1,16 +1,19 @@
 package com.pdfmaster.docs.ui.images
 
+import com.pdfmaster.docs.ui.tools.label
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,13 +27,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.RotateRight
-import androidx.compose.material.icons.rounded.AddAPhoto
-import androidx.compose.material.icons.rounded.Crop
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -52,7 +48,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.CardMarks
 import com.pdfmaster.core.domain.CardPlanner
 import com.pdfmaster.core.domain.CardPreset
@@ -67,10 +62,10 @@ import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.LayoutException
 import com.pdfmaster.core.domain.Margins
 import com.pdfmaster.core.domain.Orientation
-import com.pdfmaster.core.domain.PaperSize
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.Placement
 import com.pdfmaster.core.domain.ProjectKind
+import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.domain.ScaleMode
 import com.pdfmaster.core.domain.SheetPlan
 import com.pdfmaster.core.domain.SizePt
@@ -95,29 +90,38 @@ import com.pdfmaster.docs.ui.components.ColorRow
 import com.pdfmaster.docs.ui.components.EmptyState
 import com.pdfmaster.docs.ui.components.ErrorState
 import com.pdfmaster.docs.ui.components.ExportBar
-import com.pdfmaster.docs.ui.components.FoldSection
-import com.pdfmaster.docs.ui.components.Group
 import com.pdfmaster.docs.ui.components.LabeledAction
 import com.pdfmaster.docs.ui.components.LoadingState
 import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.Notice
 import com.pdfmaster.docs.ui.components.PrimaryButton
+import com.pdfmaster.docs.ui.components.SecondaryButton
+import com.pdfmaster.docs.ui.components.SettingsCard
 import com.pdfmaster.docs.ui.components.SliderRow
-import com.pdfmaster.docs.ui.components.TonalButton
 import com.pdfmaster.docs.ui.components.ToggleRow
+import com.pdfmaster.docs.ui.components.ToolTab
+import com.pdfmaster.docs.ui.components.Workspace
 import com.pdfmaster.docs.ui.editor.AutoSaver
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.tools.LanguagePanel
 import com.pdfmaster.docs.ui.tools.LengthSlider
-import com.pdfmaster.docs.ui.tools.NameField
 import com.pdfmaster.docs.ui.tools.PaperPicker
-import com.pdfmaster.docs.ui.tools.PreviewPager
+import com.pdfmaster.docs.ui.components.PreviewPager
 import com.pdfmaster.docs.ui.tools.SheetPreview
-import com.pdfmaster.docs.ui.tools.SplitLayout
-import com.pdfmaster.docs.ui.tools.label
+import com.pdfmaster.docs.ui.tools.ToolIntro
+import com.pdfmaster.docs.ui.tools.saveTab
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -127,13 +131,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import javax.inject.Inject
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /** Pictures of the image, scan and card tools. Everything is copied into a project folder first. */
 @HiltViewModel
@@ -323,7 +320,7 @@ fun rememberImagePickers(onPick: (List<Uri>) -> Unit): Pair<() -> Unit, () -> Un
 private fun PictureStrip(vm: ImagesViewModel, onEdit: () -> Unit, onCamera: (() -> Unit)?, photos: () -> Unit, files: () -> Unit) {
     val list = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(list) { from, to -> vm.move(from.index, to.index) }
-    Group("${vm.images.size} ${if (vm.images.size == 1) "picture" else "pictures"}" + if (vm.loading > 0) ", adding ${vm.loading} more…" else "") {
+    SettingsCard("${vm.images.size} ${if (vm.images.size == 1) "picture" else "pictures"}" + if (vm.loading > 0) ", adding ${vm.loading} more…" else "") {
         LazyRow(Modifier.fillMaxWidth().testTag("pictures"), list, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             itemsIndexed(vm.images, key = { _, i -> i.id }) { n, i ->
                 ReorderableItem(reorder, i.id) {
@@ -340,12 +337,12 @@ private fun PictureStrip(vm: ImagesViewModel, onEdit: () -> Unit, onCamera: (() 
         }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             val id = vm.selected
-            LabeledAction(Icons.Rounded.Crop, "Crop & edit", onEdit, id != null)
-            LabeledAction(Icons.AutoMirrored.Rounded.RotateRight, "Rotate", { vm.rotate(id!!) }, id != null)
-            LabeledAction(Icons.Rounded.Delete, "Remove", { vm.remove(id!!) }, id != null)
-            if (onCamera != null) LabeledAction(Icons.Rounded.AddAPhoto, "Scan more", onCamera)
-            LabeledAction(Icons.Rounded.PhotoLibrary, "Photos", photos)
-            LabeledAction(Icons.Rounded.FolderOpen, "Files", files)
+            LabeledAction(Ic.CropPdf, "Crop & edit", onEdit, id != null)
+            LabeledAction(Ic.RotateRight, "Rotate", { vm.rotate(id!!) }, id != null)
+            LabeledAction(Ic.Delete, "Remove", { vm.remove(id!!) }, id != null)
+            if (onCamera != null) LabeledAction(Ic.CameraAdd, "Scan more", onCamera)
+            LabeledAction(Ic.Picture, "Photos", photos)
+            LabeledAction(Ic.FolderOpen, "Files", files)
         }
         Text("Hold a picture and drag it to change the order.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -374,12 +371,13 @@ private fun PictureGate(vm: ImagesViewModel, start: @Composable () -> Unit, cont
 private fun PickPictures(vm: ImagesViewModel, photos: () -> Unit, files: () -> Unit, camera: (() -> Unit)? = null) {
     val nav = LocalNavigator.current
     AppScaffold(vm.tool.title, nav::back) { p ->
-        EmptyState(vm.tool.icon, vm.tool.summary, "Choose one or many pictures. They stay on this device, and your originals are never changed.", Modifier.padding(p).padding(top = 48.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.m), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (camera != null) PrimaryButton("Open camera", camera, icon = Icons.Rounded.AddAPhoto)
-                if (camera == null) PrimaryButton("Choose photos", photos, icon = Icons.Rounded.PhotoLibrary) else TonalButton("Choose photos", photos, icon = Icons.Rounded.PhotoLibrary)
-                TonalButton("Browse files", files, icon = Icons.Rounded.FolderOpen)
+        Column(Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState()).padding(Space.l), Arrangement.spacedBy(Space.m)) {
+            ToolIntro(vm.tool) {
+                if (camera != null) PrimaryButton("Open camera", camera, icon = Ic.CameraAdd)
+                if (camera == null) PrimaryButton("Choose photos", photos, icon = Ic.Picture) else SecondaryButton("Choose photos", photos, icon = Ic.Picture)
+                SecondaryButton("Browse files", files, icon = Ic.FolderOpen)
             }
+            Notice("Choose one or many pictures. They stay on this device, and your originals are never changed.")
         }
     }
 }
@@ -411,7 +409,42 @@ fun ImagesScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                 error == null && vm.loading == 0 && vm.name.isNotBlank() && (!ocr || langs.value.isNotEmpty()), vm.busy,
             )
         }) { p ->
-            SplitLayout(Modifier.padding(p), {
+            Workspace(listOfNotNull(
+                ToolTab(if (scan) "Pages" else "Pictures", Ic.Picture) { PictureStrip(vm, edit, if (scan) ({ camera = true }) else null, photos, files) },
+                if (scan) ToolTab("Look", Ic.Wand) {
+                    val look = vm.images.firstOrNull { it.id == vm.selected }?.edits ?: ImageEdits.NONE
+                    ChoiceRow(listOf(ImageFilter.DOCUMENT, ImageFilter.NONE, ImageFilter.GRAYSCALE, ImageFilter.BLACK_WHITE), look.filter, { it.label }, { vm.applyLook(look.copy(filter = it)) })
+                    Text("Applies to all pages. Use Edit for a single page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else null,
+                ToolTab("Paper", Ic.Paper) {
+                    PaperPicker(s.paper ?: Region.current.paper, { p2 -> vm.set { it.copy(paper = p2) } }, true, s.paper == null, "Same as picture") { vm.set { it.copy(paper = null) } }
+                    if (s.paper != null) ChoiceRow(listOf("Automatic", "Portrait", "Landscape"), if (s.autoOrientation) "Automatic" else s.orientation.label, { it }, { o ->
+                        vm.set { it.copy(autoOrientation = o == "Automatic", orientation = if (o == "Landscape") Orientation.LANDSCAPE else Orientation.PORTRAIT) }
+                    })
+                },
+                ToolTab("Layout", Ic.Margins) {
+                    LengthSlider("Margins", s.margins.left, 50f) { v -> vm.set { it.copy(margins = Margins.all(v)) } }
+                    if (s.paper != null) {
+                        ChoiceRow(ScaleMode.entries, s.scaleMode, { it.label }, { m -> vm.set { it.copy(scaleMode = m) } })
+                        if (s.scaleMode == ScaleMode.FILL) Text("Fills the page and crops what doesn’t fit.", style = MaterialTheme.typography.bodySmall)
+                        ChoiceRow(HAlign.entries, s.hAlign, { it.label }, { a -> vm.set { it.copy(hAlign = a) } })
+                        ChoiceRow(VAlign.entries, s.vAlign, { when (it) { VAlign.TOP -> "Top"; VAlign.CENTER -> "Middle"; VAlign.BOTTOM -> "Bottom" } }, { a -> vm.set { it.copy(vAlign = a) } })
+                    }
+                    Text("Background", style = MaterialTheme.typography.bodyMedium)
+                    ColorRow(s.background, { c -> vm.set { it.copy(background = c) } })
+                },
+                ToolTab("Quality", Ic.Quality) {
+                    SliderRow("Picture quality", s.quality.toFloat(), 20f..100f, { q -> vm.set { it.copy(quality = q.roundToInt(), keepOriginalJpeg = q.roundToInt() >= 85) } }, { "${it.roundToInt()}%" })
+                    val sides = listOf(0, 3000, 2000, 1400, 1000)
+                    ChoiceRow(sides, s.maxSide, { if (it == 0) "Full resolution" else "$it px" }, { v -> vm.set { it.copy(maxSide = v) } })
+                    if (s.keepOriginalJpeg) Text("JPG photos you didn’t edit are embedded without any loss of quality. Location and camera data are removed.", style = MaterialTheme.typography.bodySmall)
+                },
+                if (scan) ToolTab("Text", Ic.Ocr) {
+                    ToggleRow("Recognize text on the pages", ocr, { ocr = it }, "Lets you search and copy the text in the PDF.")
+                    if (ocr) LanguagePanel(langs.value, { langs.value = it }, tool)
+                } else null,
+                saveTab(vm.name, vm::rename),
+            ), Modifier.padding(p).consumeWindowInsets(p)) {
                 if (error != null) EmptyState(vm.tool.icon, "No preview", error) else {
                     val pager = rememberPagerState { vm.images.size }
                     val at = vm.images.indexOfFirst { it.id == vm.selected }
@@ -424,40 +457,6 @@ fun ImagesScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                         }
                     }
                 }
-            }) {
-                PictureStrip(vm, edit, if (scan) ({ camera = true }) else null, photos, files)
-                if (scan) Group("Look of all pages") {
-                    val look = vm.images.firstOrNull { it.id == vm.selected }?.edits ?: ImageEdits.NONE
-                    ChoiceRow(listOf(ImageFilter.DOCUMENT, ImageFilter.NONE, ImageFilter.GRAYSCALE, ImageFilter.BLACK_WHITE), look.filter, { it.label }, { vm.applyLook(look.copy(filter = it)) })
-                }
-                Group("Page") {
-                    PaperPicker(s.paper ?: Region.current.paper, { p2 -> vm.set { it.copy(paper = p2) } }, true, s.paper == null, "Same as picture") { vm.set { it.copy(paper = null) } }
-                    if (s.paper != null) {
-                        ChoiceRow(listOf("Automatic", "Portrait", "Landscape"), if (s.autoOrientation) "Automatic" else s.orientation.label, { it }, { o ->
-                            vm.set { it.copy(autoOrientation = o == "Automatic", orientation = if (o == "Landscape") Orientation.LANDSCAPE else Orientation.PORTRAIT) }
-                        })
-                        ChoiceRow(ScaleMode.entries, s.scaleMode, { it.label }, { m -> vm.set { it.copy(scaleMode = m) } })
-                        if (s.scaleMode == ScaleMode.FILL) Text("Fills the page and crops what doesn’t fit.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    LengthSlider("Margins", s.margins.left, 50f) { v -> vm.set { it.copy(margins = Margins.all(v)) } }
-                }
-                FoldSection("Alignment and background") {
-                    ChoiceRow(HAlign.entries, s.hAlign, { it.label }, { a -> vm.set { it.copy(hAlign = a) } })
-                    ChoiceRow(VAlign.entries, s.vAlign, { when (it) { VAlign.TOP -> "Top"; VAlign.CENTER -> "Middle"; VAlign.BOTTOM -> "Bottom" } }, { a -> vm.set { it.copy(vAlign = a) } })
-                    Text("Background", style = MaterialTheme.typography.bodyMedium)
-                    ColorRow(s.background, { c -> vm.set { it.copy(background = c) } })
-                }
-                FoldSection("Quality and compression") {
-                    SliderRow("Picture quality", s.quality.toFloat(), 20f..100f, { q -> vm.set { it.copy(quality = q.roundToInt(), keepOriginalJpeg = q.roundToInt() >= 85) } }, { "${it.roundToInt()}%" })
-                    val sides = listOf(0, 3000, 2000, 1400, 1000)
-                    ChoiceRow(sides, s.maxSide, { if (it == 0) "Full resolution" else "$it px" }, { v -> vm.set { it.copy(maxSide = v) } })
-                    if (s.keepOriginalJpeg) Text("JPG photos you didn’t edit are embedded without any loss of quality. Location and camera data are removed.", style = MaterialTheme.typography.bodySmall)
-                }
-                if (scan) {
-                    Group("Searchable text") { ToggleRow("Recognize text on the pages", ocr, { ocr = it }, "Lets you search and copy the text in the PDF.") }
-                    if (ocr) LanguagePanel(langs.value, { langs.value = it }, tool)
-                }
-                NameField(vm.name, vm::rename)
             }
         }
     }
@@ -490,18 +489,9 @@ fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                 vm.export(JobSpec.Cards(vm.images, s, vm.name), nav::job)
             }, plan.isNotEmpty() && vm.loading == 0 && vm.name.isNotBlank(), vm.busy)
         }) { p ->
-            SplitLayout(Modifier.padding(p), {
-                if (plan.isEmpty()) EmptyState(vm.tool.icon, "No preview", error ?: "Add a picture.")
-                else PreviewPager(plan.size, { plan[it].size.run { width / height } }, { "Sheet ${it + 1} of ${plan.size}" }, rememberPagerState { plan.size }) { i ->
-                    val pl = plan.getOrNull(i) ?: return@PreviewPager
-                    Box(Modifier.fillMaxSize()) {
-                        SheetPreview(pl, 0xFFFFFFFF.toInt(), emptyList(), null) { n, _ -> vm.images.getOrNull(n)?.let { EditedImage(it, Modifier.fillMaxSize(), 720, fill = true) } }
-                        CardMarksPreview(pl, s.marks)
-                    }
-                }
-            }) {
-                PictureStrip(vm, edit, null, photos, files)
-                Group("Size of each picture") {
+            Workspace(listOf(
+                ToolTab("Pictures", Ic.Picture) { PictureStrip(vm, edit, null, photos, files) },
+                ToolTab("Size", Ic.IdCard) {
                     val current = CardPreset.ALL.firstOrNull { kotlin.math.abs(Units.mmToPt(it.widthMm) - s.cardWidth) < 0.2f && kotlin.math.abs(Units.mmToPt(it.heightMm) - s.cardHeight) < 0.2f }
                     ChoiceRow(CardPreset.ALL, current, { it.label }, { c -> resize(Units.mmToPt(c.widthMm), Units.mmToPt(c.heightMm)) })
                     val region = Region.current
@@ -516,11 +506,11 @@ fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                     }
                     val nw = parse(w)
                     val nh = parse(h)
-                    if (nw != null && nh != null && (w != region.number(s.cardWidth) || h != region.number(s.cardHeight))) TonalButton("Use ${region.text(nw, nh)}", { resize(nw, nh) })
-                    TonalButton("Swap width and height", { resize(s.cardHeight, s.cardWidth) })
+                    if (nw != null && nh != null && (w != region.number(s.cardWidth) || h != region.number(s.cardHeight))) SecondaryButton("Use ${region.text(nw, nh)}", { resize(nw, nh) })
+                    SecondaryButton("Swap width and height", { resize(s.cardHeight, s.cardWidth) })
                     ChoiceRow(listOf(ScaleMode.FILL, ScaleMode.FIT), s.scaleMode, { if (it == ScaleMode.FILL) "Fill, crop the edges" else "Show completely" }, { m -> change(s.copy(scaleMode = m)) })
-                }
-                Group("Arrangement") {
+                },
+                ToolTab("Grid", Ic.Nup) {
                     ChoiceRow(CardPlanner.PRESET_COUNTS, CardPlanner.PRESET_COUNTS.firstOrNull { it == s.perSheet }, { "$it" }, { n ->
                         val r = CardPlanner.preset(n, s)
                         change(r.settings)
@@ -531,18 +521,27 @@ fun CardsScreen(tool: ToolViewModel, vm: ImagesViewModel = hiltViewModel()) {
                     if (maxR > 1) SliderRow("Rows", s.rows.toFloat(), 1f..maxR.toFloat(), { v -> change(s.copy(rows = v.roundToInt())) }, { "${it.roundToInt()}" }, (maxR - 2).coerceAtLeast(0))
                     if (maxC > 1) SliderRow("Columns", s.columns.toFloat(), 1f..maxC.toFloat(), { v -> change(s.copy(columns = v.roundToInt())) }, { "${it.roundToInt()}" }, (maxC - 2).coerceAtLeast(0))
                     ToggleRow("Repeat the pictures until the sheet is full", s.repeatToFill, { v -> change(s.copy(repeatToFill = v)) }, "Useful for passport photos.")
-                }
-                Group("Paper") {
+                },
+                ToolTab("Paper", Ic.Paper) {
                     PaperPicker(s.paper, { v -> change(s.copy(paper = v)) })
                     ChoiceRow(Orientation.entries, s.orientation, { it.label }, { o -> if (o != s.orientation) change(s.copy(orientation = o, rows = s.columns, columns = s.rows)) })
-                }
-                FoldSection("Spacing and cutting", true) {
+                },
+                ToolTab("Cutting", Ic.Scissors) {
                     LengthSlider("Horizontal gap", s.gapX, 20f) { v -> change(s.copy(gapX = v)) }
                     LengthSlider("Vertical gap", s.gapY, 20f) { v -> change(s.copy(gapY = v)) }
                     LengthSlider("Page margin", s.margin, 30f) { v -> change(s.copy(margin = v)) }
                     ChoiceRow(CardMarks.entries, s.marks, { when (it) { CardMarks.NONE -> "No marks"; CardMarks.CUT_LINES -> "Cut lines"; CardMarks.CROP_MARKS -> "Crop marks" } }, { m -> change(s.copy(marks = m)) })
+                },
+                saveTab(vm.name, vm::rename),
+            ), Modifier.padding(p).consumeWindowInsets(p)) {
+                if (plan.isEmpty()) EmptyState(vm.tool.icon, "No preview", error ?: "Add a picture.")
+                else PreviewPager(plan.size, { plan[it].size.run { width / height } }, { "Sheet ${it + 1} of ${plan.size}" }, rememberPagerState { plan.size }) { i ->
+                    val pl = plan.getOrNull(i) ?: return@PreviewPager
+                    Box(Modifier.fillMaxSize()) {
+                        SheetPreview(pl, 0xFFFFFFFF.toInt(), emptyList(), null) { n, _ -> vm.images.getOrNull(n)?.let { EditedImage(it, Modifier.fillMaxSize(), 720, fill = true) } }
+                        CardMarksPreview(pl, s.marks)
+                    }
                 }
-                NameField(vm.name, vm::rename)
             }
         }
     }

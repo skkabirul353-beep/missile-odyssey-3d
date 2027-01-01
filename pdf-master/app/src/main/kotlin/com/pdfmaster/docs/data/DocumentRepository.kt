@@ -16,12 +16,6 @@ import com.pdfmaster.core.domain.SourceFile
 import com.pdfmaster.core.engine.DocumentInspector
 import com.pdfmaster.core.engine.PdfRenderSession
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -29,6 +23,12 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 /** A document ready for tools: a readable, unencrypted, app-private file plus what its owner allows. */
 data class WorkingDoc(
@@ -44,6 +44,9 @@ data class WorkingDoc(
     val baseName: String get() = FileNames.baseName(name)
     val source: SourceFile get() = SourceFile(file.path, name)
 }
+
+/** What could be found out about a file that may be broken. [pages] is zero when it can’t be opened at all. */
+class DamagedFile(val file: File, val name: String, val pages: Int, val indexOk: Boolean)
 
 @Singleton
 class DocumentRepository @Inject constructor(
@@ -101,6 +104,27 @@ class DocumentRepository @Inject constructor(
         dao.put(listOf(doc))
         doc
     }
+
+    /** Private copy of a file to repair. It doesn’t appear in Files, because it may not open anywhere. */
+    suspend fun importDamaged(uri: Uri): DamagedFile = withContext(Dispatchers.IO) {
+        val meta = query(uri)
+        val target = File(storage.work, "repair-${UUID.randomUUID()}.pdf")
+        copy(uri, target, meta.size)
+        try {
+            requirePdf(target)
+        } catch (e: PdfMasterException) {
+            target.delete()
+            throw e
+        }
+        condition(target, FileNames.withExtension(meta.name, "pdf"))
+    }
+
+    suspend fun examine(id: String): DamagedFile = withContext(Dispatchers.IO) {
+        val doc = dao.get(id) ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+        condition(localFile(doc), doc.name)
+    }
+
+    private fun condition(f: File, name: String) = DamagedFile(f, name, runCatching { pageCount(f) }.getOrDefault(0), inspector.indexIntact(f))
 
     private fun requirePdf(f: File) {
         if (f.length() == 0L) throw PdfMasterException(ErrorCode.EMPTY_FILE)

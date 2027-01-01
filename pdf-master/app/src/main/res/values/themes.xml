@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launch_background">#F4F7FB</color>
-    <color name="brand_deep">#0F3D8C</color>
+    <color name="launch_background">#F6F8FC</color>
     <style name="Theme.PdfMaster" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
     </style>

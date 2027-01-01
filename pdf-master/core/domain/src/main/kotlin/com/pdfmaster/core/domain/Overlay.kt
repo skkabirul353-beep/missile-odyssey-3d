@@ -232,6 +232,8 @@ data class WatermarkSettings(
     val opacity: Float = 0.2f,
     val fontSize: Float = 56f,
     val bold: Boolean = true,
+    val italic: Boolean = false,
+    val font: FontChoice = FontChoice.SANS,
     val color: Int = 0xFFB42318.toInt(),
     val rotation: Float = 315f,
     val anchor: Anchor = Anchor.CENTER,

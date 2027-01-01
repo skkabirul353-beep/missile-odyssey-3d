@@ -52,7 +52,7 @@ object StampFactory {
         }
         if (w.text.isBlank()) return emptyList()
         val base = TextElement(
-            "wm", w.text, 0f, 0f, 1f, w.fontSize, (w.color and 0xFFFFFF) or (alpha shl 24), bold = w.bold, align = HAlign.CENTER, rotation = w.rotation,
+            "wm", w.text, 0f, 0f, 1f, w.fontSize, (w.color and 0xFFFFFF) or (alpha shl 24), w.font, w.bold, w.italic, align = HAlign.CENTER, rotation = w.rotation,
         )
         val m = OverlayRenderer.measure(base)
         val b = StampText.rotatedBounds(m.width, m.height, w.rotation)

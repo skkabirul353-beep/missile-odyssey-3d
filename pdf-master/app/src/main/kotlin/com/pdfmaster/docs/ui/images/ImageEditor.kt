@@ -1,18 +1,17 @@
 package com.pdfmaster.docs.ui.images
 
+import com.pdfmaster.docs.ui.components.Workspace
+import com.pdfmaster.docs.ui.components.ToolTab
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.RotateLeft
-import androidx.compose.material.icons.automirrored.rounded.RotateRight
-import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,19 +51,19 @@ import com.pdfmaster.docs.ui.components.ActionIcon
 import com.pdfmaster.docs.ui.components.AppScaffold
 import com.pdfmaster.docs.ui.components.ChoiceRow
 import com.pdfmaster.docs.ui.components.ExportBar
-import com.pdfmaster.docs.ui.components.Group
+import com.pdfmaster.docs.ui.components.SecondaryButton
+import com.pdfmaster.docs.ui.components.SettingsCard
 import com.pdfmaster.docs.ui.components.SliderRow
-import com.pdfmaster.docs.ui.components.TonalButton
 import com.pdfmaster.docs.ui.drawPage
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
-import com.pdfmaster.docs.ui.tools.SplitLayout
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class Tab(val label: String) { CROP("Crop"), STRAIGHTEN("Straighten"), ADJUST("Colors"), SIZE("Size") }
 
@@ -95,21 +94,16 @@ fun ImageEditor(item: ImageItem, onDone: (ImageEdits) -> Unit, onCancel: () -> U
     AppScaffold(
         "Edit picture", onCancel, item.name,
         actions = {
-            ActionIcon(Icons.AutoMirrored.Rounded.RotateLeft, "Rotate left", { rotate(-90) })
-            ActionIcon(Icons.AutoMirrored.Rounded.RotateRight, "Rotate right", { rotate(90) })
-            ActionIcon(Icons.Rounded.RestartAlt, "Undo all changes", { e = ImageEdits.NONE }, e != ImageEdits.NONE)
+            ActionIcon(Ic.RotateLeft, "Rotate left", { rotate(-90) })
+            ActionIcon(Ic.RotateRight, "Rotate right", { rotate(90) })
+            ActionIcon(Ic.Reset, "Undo all changes", { e = ImageEdits.NONE }, e != ImageEdits.NONE)
         },
         bottomBar = {
             val (w, h) = item.copy(edits = e).editedSize()
             ExportBar("$w × $h pixels", "Done", { onDone(e) })
         },
     ) { p ->
-        SplitLayout(Modifier.padding(p), {
-            when (tab) {
-                Tab.CROP, Tab.STRAIGHTEN -> CropArea(item, e, tab == Tab.STRAIGHTEN) { e = it }
-                else -> EditedImage(item.copy(edits = e), Modifier.fillMaxSize().padding(Space.m), 1080)
-            }
-        }) {
+        Workspace(listOf(ToolTab("Edit", Ic.Edit) {
             ChoiceRow(Tab.entries, tab, { it.label }, { t ->
                 if (t == Tab.STRAIGHTEN && e.quad == null) {
                     // Start with the current crop, so switching never loses work.
@@ -119,33 +113,38 @@ fun ImageEditor(item: ImageItem, onDone: (ImageEdits) -> Unit, onCancel: () -> U
                 tab = t
             })
             when (tab) {
-                Tab.CROP -> Group("Crop") {
+                Tab.CROP -> {
                     Text("Drag the corners or the frame. This makes a straight cut.", style = MaterialTheme.typography.bodyMedium)
                     if (e.quad != null) Text("Moving the frame replaces the straightened area.", style = MaterialTheme.typography.bodySmall)
-                    TonalButton("Show the whole picture", { e = e.copy(crop = ImageEdits.FULL_CROP, quad = null) })
+                    SecondaryButton("Show the whole picture", { e = e.copy(crop = ImageEdits.FULL_CROP, quad = null) })
                 }
-                Tab.STRAIGHTEN -> Group("Straighten") {
+                Tab.STRAIGHTEN -> {
                     Text("Put the four corners on the edges of the paper. The result is pulled straight.", style = MaterialTheme.typography.bodyMedium)
-                    TonalButton("Find the paper", {
+                    SecondaryButton("Find the paper", {
                         scope.launch {
                             val q = withContext(Dispatchers.IO) { runCatching { ImagePipeline.detectDocument(File(item.path)) }.getOrNull() }
                             if (q != null) e = e.copy(quad = q)
                             note = if (q == null) "No clear paper edges found. Move the corners by hand." else null
                         }
-                    }, icon = Icons.Rounded.AutoFixHigh)
+                    }, icon = Ic.Wand)
                     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    TonalButton("Don’t straighten", { e = e.copy(quad = null); tab = Tab.CROP }, icon = Icons.Rounded.Close)
+                    SecondaryButton("Don’t straighten", { e = e.copy(quad = null); tab = Tab.CROP }, icon = Ic.Close)
                 }
-                Tab.ADJUST -> Group("Colors") {
+                Tab.ADJUST -> {
                     ChoiceRow(ImageFilter.entries, e.filter, { it.label }, { e = e.copy(filter = it) })
                     SliderRow("Brightness", e.brightness, -0.5f..0.5f, { e = e.copy(brightness = (it * 50).roundToInt() / 50f) }, { "${(it * 200).roundToInt()}" })
                     SliderRow("Contrast", e.contrast, 0.5f..2f, { e = e.copy(contrast = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()}%" })
                     SliderRow("Color strength", e.saturation, 0f..2f, { e = e.copy(saturation = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()}%" })
                 }
-                Tab.SIZE -> Group("Resize") {
+                Tab.SIZE -> {
                     SliderRow("Pixels", e.scale, 0.1f..1f, { e = e.copy(scale = (it * 20).roundToInt() / 20f) }, { "${(it * 100).roundToInt()}%" })
                     Text("Fewer pixels make a smaller file. The size on the page doesn’t change, and the picture keeps its proportions.", style = MaterialTheme.typography.bodySmall)
                 }
+            }
+        }), Modifier.padding(p).consumeWindowInsets(p)) {
+            when (tab) {
+                Tab.CROP, Tab.STRAIGHTEN -> CropArea(item, e, tab == Tab.STRAIGHTEN) { e = it }
+                else -> EditedImage(item.copy(edits = e), Modifier.fillMaxSize().padding(Space.m), 1080)
             }
         }
     }

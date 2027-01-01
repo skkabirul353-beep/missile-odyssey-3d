@@ -4,12 +4,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Paper and units people expect in their region. Lengths are always stored in points. */
-class Region(country: String) {
-    private val inches = country.uppercase(Locale.ROOT) in INCH_COUNTRIES
+class Region(country: String, paper: PaperSize? = null, unit: String? = null) {
+    private val inches = if (unit != null) unit == INCH else country.uppercase(Locale.ROOT) in INCH_COUNTRIES
 
-    /** The paper that printers in this region are loaded with. */
-    val paper: PaperSize = if (country.uppercase(Locale.ROOT) in LETTER_COUNTRIES) PaperSize.LETTER else PaperSize.A4
-    val unit: String = if (inches) "in" else "mm"
+    /** The paper the user chose, or else the one that printers in this region are loaded with. */
+    val paper: PaperSize = paper ?: if (country.uppercase(Locale.ROOT) in LETTER_COUNTRIES) PaperSize.LETTER else PaperSize.A4
+    val unit: String = if (inches) INCH else MM
     private val perUnit = if (inches) Units.POINTS_PER_INCH else Units.POINTS_PER_INCH / Units.MM_PER_INCH
 
     /** Distance between two slider positions, in this region's unit. */
@@ -35,6 +35,13 @@ class Region(country: String) {
 
         /** Territories that print on US Letter, according to Unicode CLDR. */
         private val LETTER_COUNTRIES = setOf("BZ", "CA", "CL", "CO", "CR", "GT", "MX", "NI", "PA", "PH", "PR", "SV", "US", "VE")
-        val current: Region get() = Region(Locale.getDefault().country)
+        const val INCH = "in"
+        const val MM = "mm"
+
+        @Volatile private var chosen: Pair<PaperSize?, String?> = null to null
+
+        /** Applies the user's defaults. Null follows the region of the device. */
+        fun prefer(paperId: String?, unit: String?) { chosen = PaperSize.PRESETS.firstOrNull { it.id == paperId } to unit }
+        val current: Region get() = Region(Locale.getDefault().country, chosen.first, chosen.second)
     }
 }

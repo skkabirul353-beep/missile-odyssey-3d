@@ -24,6 +24,7 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
     private val sheets = SheetComposer(context, files, budget)
     private val stamper = Stamper(context, files)
     private val security = SecurityOps(context, files)
+    private val looks = PageLookOps(context, files)
     private val text = TextOps(context, files, languages, budget)
 
     override fun run(spec: JobSpec, ctx: JobContext): JobResult {
@@ -95,6 +96,17 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             }
             is JobSpec.Unlock -> pdf { security.unlock(spec, it, ctx) }
             is JobSpec.Metadata -> pdf { security.metadata(spec, it, ctx) }
+            is JobSpec.Crop -> pdf { looks.crop(spec, it, ctx) }
+            is JobSpec.Grayscale -> {
+                val f = target()
+                val (n, notes) = looks.grayscale(spec, f, ctx)
+                JobResult(listOf(validated(f, n)), notes, inputBytes(spec), spec.source.path)
+            }
+            is JobSpec.Repair -> {
+                val f = target()
+                val (n, notes) = looks.repair(spec, f, ctx)
+                JobResult(listOf(validated(f, n)), notes, inputBytes(spec))
+            }
         }
     }
 
@@ -144,7 +156,7 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             return JobResult(emptyList(), listOfNotNull(outcome.note), original)
         }
         val pages = PdfRenderSession.open(context, File(spec.source.path)).use { it.pageCount }
-        return JobResult(listOf(validated(f, pages)), listOfNotNull(outcome.note), original)
+        return JobResult(listOf(validated(f, pages)), listOfNotNull(outcome.note), original, spec.source.path)
     }
 
     private fun pdfToImages(spec: JobSpec.PdfToImages, ctx: JobContext, produced: MutableList<File>): JobResult {
@@ -218,6 +230,9 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             is JobSpec.Protect -> listOf(spec.source.path)
             is JobSpec.Unlock -> listOf(spec.source.path)
             is JobSpec.Metadata -> listOf(spec.source.path)
+            is JobSpec.Crop -> listOf(spec.source.path)
+            is JobSpec.Grayscale -> listOf(spec.source.path)
+            is JobSpec.Repair -> listOf(spec.source.path)
         }
     }
 }

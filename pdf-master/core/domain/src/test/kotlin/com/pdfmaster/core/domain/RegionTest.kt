@@ -26,4 +26,17 @@ class RegionTest {
         val max = Units.mmToPt(2000f)
         assertEquals(max, us.parse(us.number(max), 1f, max)!!, 0.6f)
     }
+
+    @Test fun theUsersChoiceWins() {
+        val r = Region("US", PaperSize.A4, Region.MM)
+        assertEquals(PaperSize.A4, r.paper)
+        assertEquals("210 × 297 mm", r.text(PaperSize.A4.widthPt, PaperSize.A4.heightPt))
+        assertEquals("in", Region("US", PaperSize.A4).unit)
+        try {
+            Region.prefer("LETTER", "in")
+            assertEquals(PaperSize.LETTER to "in", Region.current.paper to Region.current.unit)
+        } finally {
+            Region.prefer(null, null)
+        }
+    }
 }

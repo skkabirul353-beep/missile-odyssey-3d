@@ -6,15 +6,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,11 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pdfmaster.core.domain.Anchor
+import com.pdfmaster.core.domain.FontChoice
 import com.pdfmaster.core.domain.HAlign
 import com.pdfmaster.core.domain.HeaderFooterSettings
 import com.pdfmaster.core.domain.JobSpec
@@ -51,18 +51,23 @@ import com.pdfmaster.docs.ui.components.AppTextField
 import com.pdfmaster.docs.ui.components.ChoiceChip
 import com.pdfmaster.docs.ui.components.ChoiceRow
 import com.pdfmaster.docs.ui.components.ColorRow
-import com.pdfmaster.docs.ui.components.Group
+import com.pdfmaster.docs.ui.components.PreviewPager
+import com.pdfmaster.docs.ui.components.SecondaryButton
 import com.pdfmaster.docs.ui.components.SliderRow
-import com.pdfmaster.docs.ui.components.TonalButton
+import com.pdfmaster.docs.ui.components.ToggleChip
 import com.pdfmaster.docs.ui.components.ToggleRow
+import com.pdfmaster.docs.ui.components.ToolTab
+import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.work.NewJob
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.serializer
 
 fun today(): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date())
 
@@ -102,35 +107,52 @@ private fun AnchorPicker(value: Anchor, onChange: (Anchor) -> Unit, middle: Bool
     }
 }
 
+internal val FontChoice.label get() = when (this) { FontChoice.SANS -> "Sans"; FontChoice.SERIF -> "Serif"; FontChoice.MONO -> "Mono"; FontChoice.CASUAL -> "Casual"; FontChoice.CURSIVE -> "Cursive" }
+
+/** The same parts stand below the preview as tabs and, for many files at once, one after another in cards. */
 @Composable
-fun WatermarkPanel(s: WatermarkSettings, onChange: (WatermarkSettings) -> Unit, vm: ToolViewModel) {
+fun watermarkParts(s: WatermarkSettings, onChange: (WatermarkSettings) -> Unit, vm: ToolViewModel): List<ToolTab> {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.run({ path: String -> onChange(s.copy(imagePath = path, rotation = 0f)) }) { vm.adoptPicture(uri).path }
     }
-    Group("Watermark") {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            ChoiceChip("Text", s.imagePath == null) { onChange(s.copy(imagePath = null)) }
-            ChoiceChip("Picture", s.imagePath != null) { if (s.imagePath == null) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-        }
-        if (s.imagePath == null) {
-            AppTextField(s.text, { onChange(s.copy(text = it)) }, "Text", error = if (s.text.isBlank()) "Enter a text" else null)
-            SliderRow("Font size", s.fontSize, 12f..160f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
-            ToggleRow("Bold", s.bold, { onChange(s.copy(bold = it)) })
-            ColorRow(s.color, { onChange(s.copy(color = it)) })
-        } else {
-            TonalButton("Choose another picture", { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, icon = Icons.Rounded.Image)
-            SliderRow("Width", s.imageScale, 0.05f..1f, { onChange(s.copy(imageScale = it)) }, { "${(it * 100).roundToInt()}% of the page" })
-        }
-        SliderRow("Opacity", s.opacity, 0.05f..1f, { onChange(s.copy(opacity = it)) }, { "${(it * 100).roundToInt()}%" })
-        SliderRow("Rotation", ((s.rotation + 180) % 360) - 180, -180f..180f, { v -> onChange(s.copy(rotation = ((v / 5).roundToInt() * 5 + 360) % 360f)) }, { "${it.roundToInt()}°" })
-        AnchorPicker(s.anchor, { onChange(s.copy(anchor = it)) })
-        ToggleRow("Place behind the page content", s.behindContent, { onChange(s.copy(behindContent = it)) }, "Scans and pages with a filled background would hide it.")
-    }
+    val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    return listOf(
+        ToolTab("Content", if (s.imagePath == null) Ic.Text else Ic.Picture) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                ChoiceChip("Text", s.imagePath == null, icon = Ic.Text) { onChange(s.copy(imagePath = null)) }
+                ChoiceChip("Picture", s.imagePath != null, icon = Ic.Picture) { if (s.imagePath == null) choose() }
+            }
+            if (s.imagePath == null) {
+                AppTextField(s.text, { onChange(s.copy(text = it)) }, "Watermark text", error = if (s.text.isBlank()) "Enter a text" else null)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) { for (t in listOf("CONFIDENTIAL", "DRAFT", "COPY", "SAMPLE")) ChoiceChip(t, s.text == t) { onChange(s.copy(text = t)) } }
+            } else {
+                SecondaryButton("Choose another picture", choose, icon = Ic.Picture)
+                SliderRow("Width", s.imageScale, 0.05f..1f, { onChange(s.copy(imageScale = it)) }, { "${(it * 100).roundToInt()}% of the page" })
+            }
+        },
+        ToolTab("Style", Ic.Palette) {
+            if (s.imagePath == null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    for (f in FontChoice.entries) ChoiceChip(f.label, s.font == f) { onChange(s.copy(font = f)) }
+                    ToggleChip("Bold", s.bold) { onChange(s.copy(bold = it)) }
+                    ToggleChip("Italic", s.italic) { onChange(s.copy(italic = it)) }
+                }
+                SliderRow("Font size", s.fontSize, 12f..160f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
+                ColorRow(s.color, { onChange(s.copy(color = it)) })
+            }
+            SliderRow("Opacity", s.opacity, 0.05f..1f, { onChange(s.copy(opacity = it)) }, { "${(it * 100).roundToInt()}%" })
+        },
+        ToolTab("Position", Ic.MoveTo) {
+            AnchorPicker(s.anchor, { onChange(s.copy(anchor = it)) })
+            SliderRow("Rotation", ((s.rotation + 180) % 360) - 180, -180f..180f, { v -> onChange(s.copy(rotation = ((v / 5).roundToInt() * 5 + 360) % 360f)) }, { "${it.roundToInt()}°" })
+            ToggleRow("Place behind the page content", s.behindContent, { onChange(s.copy(behindContent = it)) }, "Scans and pages with a filled background would hide it.")
+        },
+    )
 }
 
 @Composable
-fun NumbersPanel(s: PageNumberSettings, onChange: (PageNumberSettings) -> Unit) {
-    Group("Page numbers") {
+fun numbersParts(s: PageNumberSettings, onChange: (PageNumberSettings) -> Unit): List<ToolTab> = listOf(
+    ToolTab("Numbers", Ic.PageNumbers) {
         var start by rememberSaveable { mutableStateOf(s.start.toString()) }
         LaunchedEffect(s.start) { if (start.toIntOrNull() != s.start) start = s.start.toString() }
         AppTextField(
@@ -141,38 +163,42 @@ fun NumbersPanel(s: PageNumberSettings, onChange: (PageNumberSettings) -> Unit) 
             AppTextField(s.prefix, { onChange(s.copy(prefix = it)) }, "Text before", Modifier.weight(1f), placeholder = "Page ")
             AppTextField(s.suffix, { onChange(s.copy(suffix = it)) }, "Text after", Modifier.weight(1f))
         }
+    },
+    ToolTab("Position", Ic.MoveTo) {
         AnchorPicker(s.anchor, { onChange(s.copy(anchor = it)) }, middle = false)
-        SliderRow("Font size", s.fontSize, 6f..36f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
         LengthSlider("Distance from the edge", s.margin, 40f) { onChange(s.copy(margin = it)) }
+    },
+    ToolTab("Style", Ic.Palette) {
+        SliderRow("Font size", s.fontSize, 6f..36f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
         ColorRow(s.color, { onChange(s.copy(color = it)) })
-    }
-}
+    },
+)
 
 @Composable
-fun HeaderFooterPanel(s: HeaderFooterSettings, onChange: (HeaderFooterSettings) -> Unit) {
+private fun headerFooterParts(s: HeaderFooterSettings, onChange: (HeaderFooterSettings) -> Unit): List<ToolTab> {
     val tokens = listOf("Page" to StampText.PAGE, "Total pages" to StampText.TOTAL, "Date" to StampText.DATE)
-
-    @Composable
-    fun part(title: String, text: String, align: HAlign, set: (String, HAlign) -> Unit) = Group(title) {
-        AppTextField(text, { set(it, align) }, "Text")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            for ((label, token) in tokens) ChoiceChip("+ $label", false) { set((if (text.isEmpty() || text.endsWith(" ")) text else "$text ") + token, align) }
+    fun part(title: String, icon: ImageVector, text: String, align: HAlign, set: (String, HAlign) -> Unit) = ToolTab(title, icon) {
+        AppTextField(text, { set(it, align) }, "$title text")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            for ((label, token) in tokens) ChoiceChip(label, false, icon = Ic.Add) { set((if (text.isEmpty() || text.endsWith(" ")) text else "$text ") + token, align) }
         }
         ChoiceRow(HAlign.entries, align, { it.label }, { set(text, it) })
     }
-    part("Header", s.header, s.headerAlign) { t, a -> onChange(s.copy(header = t, headerAlign = a)) }
-    part("Footer", s.footer, s.footerAlign) { t, a -> onChange(s.copy(footer = t, footerAlign = a)) }
-    Group("Style") {
-        SliderRow("Font size", s.fontSize, 6f..36f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
-        LengthSlider("Margins", s.margin, 40f) { onChange(s.copy(margin = it)) }
-        ColorRow(s.color, { onChange(s.copy(color = it)) })
-    }
+    return listOf(
+        part("Header", Ic.HeaderFooter, s.header, s.headerAlign) { t, a -> onChange(s.copy(header = t, headerAlign = a)) },
+        part("Footer", Ic.HeaderFooter, s.footer, s.footerAlign) { t, a -> onChange(s.copy(footer = t, footerAlign = a)) },
+        ToolTab("Style", Ic.Palette) {
+            SliderRow("Font size", s.fontSize, 6f..36f, { onChange(s.copy(fontSize = it.roundToInt().toFloat())) }, { "${it.roundToInt()} pt" })
+            LengthSlider("Margins", s.margin, 40f) { onChange(s.copy(margin = it)) }
+            ColorRow(s.color, { onChange(s.copy(color = it)) })
+        },
+    )
 }
 
 @Composable
 private fun StampScreen(
     vm: ToolViewModel, doc: WorkingDoc, sizes: List<SizePt>, suffix: String, valid: Boolean,
-    spec: (pages: List<Int>?, name: String) -> JobSpec.Stamp, remember: () -> Unit, panel: @Composable () -> Unit,
+    spec: (pages: List<Int>?, name: String) -> JobSpec.Stamp, remember: () -> Unit, parts: List<ToolTab>,
 ) {
     val nav = LocalNavigator.current
     var range by rememberSaveable { mutableStateOf("") }
@@ -186,6 +212,7 @@ private fun StampScreen(
             remember()
             vm.submit(NewJob(name, job), nav::job)
         },
+        parts + rangeTab(range, { range = it }, sizes.size, error) + saveTab(name, { name = it }),
         preview = {
             PreviewPager(sizes.size, { sizes[it].run { width / height } }, { "Page ${it + 1} of ${sizes.size}" }, rememberPagerState { sizes.size }) { i ->
                 val elements = if (i in chosen) StampFactory.elements(job, sizes[i], chosen.indexOf(i), i, sizes.size) else emptyList()
@@ -195,11 +222,7 @@ private fun StampScreen(
                 }
             }
         },
-    ) {
-        panel()
-        Group("Apply to") { PageRangeField(range, { range = it }, sizes.size, error) }
-        NameField(name, { name = it })
-    }
+    )
 }
 
 @Composable
@@ -214,7 +237,7 @@ fun WatermarkScreen(vm: ToolViewModel) = DocGate(vm, { it.modify }) { doc, sizes
     val f = vm.form("watermark", WatermarkSettings.serializer(), WatermarkSettings())
     StampScreen(vm, doc, sizes, "watermark", f.value.imagePath != null || f.value.text.isNotBlank(), { p, n -> JobSpec.Stamp(doc.source, p, watermark = f.value, outputName = n) }, {
         vm.remember("watermark", WatermarkSettings.serializer(), f.value.copy(imagePath = null))
-    }) { WatermarkPanel(f.value, { f.value = it }, vm) }
+    }, watermarkParts(f.value, { f.value = it }, vm))
 }
 
 @Composable
@@ -222,7 +245,7 @@ fun NumbersScreen(vm: ToolViewModel) = DocGate(vm, { it.modify }) { doc, sizes -
     val f = vm.form("numbers", PageNumberSettings.serializer(), PageNumberSettings())
     StampScreen(vm, doc, sizes, "numbered", true, { p, n -> JobSpec.Stamp(doc.source, p, numbers = f.value, outputName = n) }, {
         vm.remember("numbers", PageNumberSettings.serializer(), f.value)
-    }) { NumbersPanel(f.value) { f.value = it } }
+    }, numbersParts(f.value) { f.value = it })
 }
 
 @Composable
@@ -231,5 +254,5 @@ fun HeaderFooterScreen(vm: ToolViewModel) = DocGate(vm, { it.modify }) { doc, si
     val date = remember { today() }
     StampScreen(vm, doc, sizes, "header", f.value.header.isNotBlank() || f.value.footer.isNotBlank(), { p, n -> JobSpec.Stamp(doc.source, p, headerFooter = f.value, dateText = date, outputName = n) }, {
         vm.remember("header", HeaderFooterSettings.serializer(), f.value)
-    }) { HeaderFooterPanel(f.value) { f.value = it } }
+    }, headerFooterParts(f.value) { f.value = it })
 }

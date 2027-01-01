@@ -693,4 +693,93 @@ class EngineTest {
         view(s) { assertTrue(it.plainText(999).contains("No 1000")) }
         time("split 1000 pages by 10") { assertEquals(100, run(JobSpec.Split(big, PageGroups.fixedSize(1000, 10).mapIndexed { i, g -> NamedPages("p$i.pdf", g) }, "x")).outputs.size) }
     }
+
+    // ------------------------------------------------------------------ page looks
+
+    /** The cropped page must show exactly the chosen part of the page as it was displayed, also on turned pages. */
+    @Test fun cropShowsTheChosenPart() {
+        for (name in listOf("one.pdf", "rotated.pdf")) {
+            val n = view(asset(name)) { it.pageCount }
+            val frame = RectPt(0f, 0f, 0.5f, 0.4f)
+            val f = one(JobSpec.Crop(src(name), (0 until n).associateWith { frame }, "crop"))
+            view(asset(name)) { a -> view(f) { b ->
+                assertEquals(n, b.pageCount)
+                for (p in 0 until n) {
+                    val s = a.pageSizes[p]
+                    assertEquals(s.width * 0.5f, b.pageSizes[p].width, 0.6f)
+                    assertEquals(s.height * 0.4f, b.pageSizes[p].height, 0.6f)
+                    val full = a.renderPage(p, 800)
+                    val part = b.renderPage(p, 400)
+                    var diff = 0
+                    for (y in 4 until part.height - 4 step 3) for (x in 4 until 396 step 3) {
+                        val c = full.getPixel(x, y)
+                        if (!near(part.getPixel(x, y), Color.red(c), Color.green(c), Color.blue(c), 90)) diff++
+                    }
+                    assertTrue("$name page $p: $diff pixels differ", diff < part.height * 400 / 9 / 40)
+                }
+            } }
+        }
+        val some = one(JobSpec.Crop(src("twelve.pdf"), mapOf(2 to RectPt(.1f, .1f, .9f, .9f)), "crop2"))
+        view(some) { v -> assertTrue(v.pageSizes[2].width < v.pageSizes[1].width - 50 && v.pageSizes[0] == v.pageSizes[1]) }
+        expect(ErrorCode.INVALID_SETTINGS) { one(JobSpec.Crop(src("one.pdf"), mapOf(0 to RectPt(.5f, .5f, .5001f, .5001f)), "crop3")) }
+    }
+
+    @Test fun grayscaleRemovesColourAndKeepsText() {
+        for (name in listOf("mixed.pdf", "photos.pdf", "rotated.pdf")) {
+            val f = one(JobSpec.Grayscale(src(name), "gray_$name"))
+            assertEquals(texts(asset(name)), texts(f))
+            view(asset(name)) { a -> view(f) { b ->
+                var coloured = 0
+                for (p in 0 until a.pageCount) {
+                    val x = a.renderPage(p, 300)
+                    val y = b.renderPage(p, 300)
+                    for (i in 0 until x.height step 4) for (j in 0 until 300 step 4) {
+                        val o = x.getPixel(j, i)
+                        val g = y.getPixel(j, i)
+                        if (maxOf(Color.red(o), Color.green(o), Color.blue(o)) - minOf(Color.red(o), Color.green(o), Color.blue(o)) > 40) coloured++
+                        assertTrue("$name page $p still has colour at $j,$i: ${Integer.toHexString(g)}", near(g, Color.green(g), Color.green(g), Color.green(g), 3))
+                        val light = (0.30f * Color.red(o) + 0.59f * Color.green(o) + 0.11f * Color.blue(o)).toInt()
+                        assertTrue("$name page $p changed brightness at $j,$i: $light, ${Color.green(g)}", abs(light - Color.green(g)) <= 6)
+                    }
+                }
+                assertTrue("$name had no colour to begin with", coloured > 20)
+            } }
+        }
+    }
+
+    @Test fun repairRebuildsDamagedFiles() {
+        val whole = asset("twelve.pdf").readBytes()
+        // The end with the index is missing, as after an interrupted download.
+        val cut = File(root, "cut.pdf").apply { writeBytes(whole.copyOf(whole.size - 700)) }
+        for (f in listOf(asset("badxref.pdf"), cut)) {
+            val r = one(JobSpec.Repair(SourceFile(f.path, f.name), "fixed"))
+            assertEquals((1..12).map { listOf(it) }, labels(r))
+            // The index at the end must now point to the right place.
+            val b = r.readBytes()
+            val tail = String(b, b.size - 60, 60, Charsets.ISO_8859_1)
+            val at = Regex("startxref\\s+(\\d+)").find(tail)!!.groupValues[1].toInt()
+            val there = String(b, at, 24, Charsets.ISO_8859_1)
+            assertTrue("index at $at is “$there”", there.startsWith("xref") || Regex("^\\d+ 0 obj").containsMatchIn(there))
+        }
+        expect(ErrorCode.CORRUPTED) { one(JobSpec.Repair(src("corrupt.pdf"), "hopeless")) }
+    }
+
+    @Test fun createsBlankDocuments() {
+        val a5 = SizePt(419.5f, 595.3f)
+        val f = one(JobSpec.Assemble(emptyList(), List(3) { PageRef.Blank(a5) }, "blank"))
+        view(f) { v ->
+            assertEquals(3, v.pageCount)
+            assertEquals(a5.width, v.pageSizes[2].width, 0.2f)
+            assertEquals(a5.height, v.pageSizes[2].height, 0.2f)
+        }
+    }
+
+    @Test fun watermarkUsesTheChosenFont() {
+        fun ink(font: FontChoice) = view(one(JobSpec.Stamp(src("one.pdf"), null, watermark = WatermarkSettings(font = font, bold = false, opacity = 1f), outputName = font.name))) { v ->
+            val b = v.renderPage(0, 400)
+            (0 until b.height).sumOf { y -> (0 until 400).count { x -> Color.red(b.getPixel(x, y)) - Color.green(b.getPixel(x, y)) > 80 } }
+        }
+        val sizes = FontChoice.entries.map(::ink)
+        assertTrue("$sizes", sizes.all { it > 200 } && sizes.toSet().size > 2)
+    }
 }

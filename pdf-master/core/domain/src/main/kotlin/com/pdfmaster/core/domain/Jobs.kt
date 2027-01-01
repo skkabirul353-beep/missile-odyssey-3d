@@ -247,6 +247,17 @@ sealed interface JobSpec {
 
     @Serializable @SerialName("metadata")
     data class Metadata(val source: SourceFile, val values: MetadataValues, override val outputName: String) : JobSpec
+
+    /** [frames] holds the visible part of each cropped page as fractions of the page as displayed. Other pages stay whole. */
+    @Serializable @SerialName("crop")
+    data class Crop(val source: SourceFile, val frames: Map<Int, RectPt>, override val outputName: String) : JobSpec
+
+    @Serializable @SerialName("grayscale")
+    data class Grayscale(val source: SourceFile, override val outputName: String) : JobSpec
+
+    /** Reads a damaged file as far as possible and writes a clean one. */
+    @Serializable @SerialName("repair")
+    data class Repair(val source: SourceFile, override val outputName: String) : JobSpec
 }
 
 @Serializable
@@ -258,6 +269,8 @@ data class JobResult(
     /** Plain-language remarks, e.g. why a file did not get smaller. */
     val notes: List<String> = emptyList(),
     val originalBytes: Long = 0,
+    /** Where the original can be read for a comparison. It may have been removed since. */
+    val originalPath: String? = null,
 )
 
 data class Secrets(val openPassword: String, val ownerPassword: String)
