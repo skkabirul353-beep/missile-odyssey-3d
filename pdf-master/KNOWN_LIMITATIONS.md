@@ -5,7 +5,7 @@ Date: 1 January 2027.
 ## State of the app
 
 * The app was never used on a real phone. All device tests ran on one Android 14 emulator without Google Play services.
-* The camera was only tried with the emulator's simulated scene and one photo, never with paper.
+* The camera was only tried with the emulator's simulated scene, never with paper.
 * Pinch zoom, dragging, handwritten signatures, ads and the consent form have not been tried by hand.
 * The release files are unsigned. There is no store material.
 

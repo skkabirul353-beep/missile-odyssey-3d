@@ -19,7 +19,7 @@ Details per feature: `FEATURE_MATRIX.md`. Test details: `TEST_REPORT.md`.
 
 * Fixed all compile errors and the SDK and manifest mismatches. No feature was removed.
 * Fixed a crash on the Tools screen and a folder left behind by picture exports.
-* Made the scanner faster. It also restarts a camera that stops answering; a test of that is still running. The scanner was tried with the emulator's simulated camera.
+* Made the scanner faster. It also restarts a camera that stops answering. The scanner was tried with the emulator's simulated camera.
 * Added the privacy policy and all license texts to the app.
 * Added US Letter and inches for regions that use them.
 * Checked PDFium, PDFBox for Android and Tesseract inside the installed app. PDFBox 3 cannot run on Android.

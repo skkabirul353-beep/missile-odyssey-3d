@@ -10,7 +10,7 @@
 * Added: privacy policy and license texts inside the app.
 * Added: US Letter and inches by region.
 * Fixed: the scanner was slow on slow devices.
-* Changed: the scanner restarts a camera that does not answer for 30 seconds (not confirmed by a test yet).
+* Fixed: the scanner waited forever when the camera stopped answering. It now shows a message after 30 seconds and restarts it.
 * Added: 23 tests that operate the real screens.
 * The package claims English only, instead of the languages of its libraries.
 

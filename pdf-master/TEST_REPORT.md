@@ -17,7 +17,8 @@ hardware acceleration. The app is therefore not declared complete.
 22 interface tests passed in one complete run. After that the scanner changed and a camera test was added. Passed again
 after that change: all unit and engine tests and the six interface tests that use the changed parts (scansWithTheCamera,
 picturesBecomeAPdf, laysOutIdCards, readsEnglishFromAScan, makesAScanSearchable, everyToolOpens). The other 17 were not repeated,
-because nothing they use changed. Tests that failed earlier are listed under "Problems found and fixed".
+because nothing they use changed. After the last change, to the camera timer, only the unit tests and scansWithTheCamera were
+repeated, plus the temporary test that lets the camera stall. Tests that failed earlier are listed under "Problems found and fixed".
 
 ## Builds
 
@@ -31,7 +32,8 @@ The release files are **unsigned**, because the upload key belongs to the owner.
 
 A copy signed with a throwaway key was installed on the emulator and operated by hand-like input, because shrinking can break code
 that works in the debug build: it started, opened a PDF, put 4 pages on a sheet, read a scan with text recognition and protected a
-file with a password. All four worked.
+file with a password. All four worked. The final release build was checked once more in the same way: it started, took two photos in
+a row with the simulated camera and created a PDF with 2 pages.
 
 ## Integration on Android
 
@@ -83,7 +85,7 @@ photo pickers are answered by the test.
 | The titles on the Home screen were black on dark blue in dark mode | Unreadable | Fixed |
 | The package claimed about 80 languages from libraries | Wrong language list in the store | Fixed: English only |
 | The live paper search kept the processor busy and slowed down a photo that was just taken | Scanner very slow on slow devices | Fixed: faster search with the same results on 300 pictures; pauses while a photo is processed |
-| If the camera stopped answering, the shutter waited forever | Scanner stuck | **Open.** The first version of a 30-second restart failed its test: it never started. The timer was changed and is being tested again |
+| If the camera stopped answering, the shutter waited forever | Scanner stuck | Fixed. The first version of a 30-second restart failed its test, because its timer never fired. With the changed timer the message appeared after 30 seconds, and the next photo became page 2 |
 | The shutter button had no name for screen readers | Not usable with TalkBack | Fixed |
 | `everyToolOpens` tapped a heading with the same name and did not really open the scanner | The scanner counted as tested although it was not | Test corrected, passed |
 | Five tests had wrong expectations or timing | Failed although the app was right | Tests corrected, passed |
@@ -97,7 +99,7 @@ the first group again in dark mode and in tablet size, there including the organ
 ## Not tested
 
 * Any real phone or tablet; Android versions other than 14
-* The camera with real paper, and several photos in a row: the slow emulator loses camera messages after the first photo
+* The camera with real paper. In the debug build, which is much slower, the emulator's camera can stall after the first photo
 * Real or test ads and the consent form
 * Pinch zoom, dragging pages and signatures by hand
 * TalkBack and large text
