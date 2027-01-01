@@ -6,24 +6,18 @@ import android.graphics.Rect
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.JobContext
-import com.pdfmaster.core.domain.PageTransform
 import com.pdfmaster.core.domain.PdfMasterException
-import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.pdmodel.PDPage
-import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
-import com.tom_roush.pdfbox.pdmodel.font.PDFont
-import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
-import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
-import com.tom_roush.pdfbox.util.Matrix
 import java.io.Closeable
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 
 /** A recognised word; the box is given as fractions of the page. */
 data class OcrWord(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float)
 data class OcrPage(val text: String, val words: List<OcrWord>)
 
-/** Language models on this device. English, Bengali and Hindi ship with the app; more can be added from files. */
+/** Language models on this device. English ships with the app; every other language is an optional pack. */
 class OcrLanguages(private val context: Context) {
     private val root = File(context.filesDir, "ocr")
     private val dir = File(root, "tessdata")
@@ -56,14 +50,18 @@ class OcrLanguages(private val context: Context) {
             throw PdfMasterException(ErrorCode.UNSUPPORTED_FORMAT, "Choose a Tesseract file such as “fra.traineddata”")
         }
         install()
-        val target = File(dir, name)
-        source.copyTo(target, overwrite = true)
-        val api = TessBaseAPI()
-        val ok = runCatching { api.init(dataPath, code, TessBaseAPI.OEM_LSTM_ONLY) }.getOrDefault(false)
-        api.recycle()
-        if (!ok) {
-            target.delete()
-            throw PdfMasterException(ErrorCode.UNSUPPORTED_FORMAT, "This file is not a usable language model")
+        // Tested in a folder of its own, so that a broken file cannot replace a pack that works.
+        val trial = File(dir, "trial").apply { deleteRecursively() }
+        try {
+            val file = File(File(trial, "tessdata").apply { mkdirs() }, name)
+            source.copyTo(file)
+            val api = TessBaseAPI()
+            val ok = runCatching { api.init(trial.path, code, TessBaseAPI.OEM_LSTM_ONLY) }.getOrDefault(false)
+            api.recycle()
+            if (!ok) throw PdfMasterException(ErrorCode.UNSUPPORTED_FORMAT, "This file is not a usable language model")
+            Files.move(file.toPath(), File(dir, name).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            trial.deleteRecursively()
         }
         return code
     }
@@ -73,11 +71,9 @@ class OcrLanguages(private val context: Context) {
     }
 
     companion object {
-        val BUNDLED = listOf("eng", "ben", "hin")
+        val BUNDLED = listOf("eng")
         fun displayName(code: String): String = when (code) {
             "eng" -> "English"
-            "ben" -> "Bengali · বাংলা"
-            "hin" -> "Hindi · हिन्दी"
             else -> Locale.forLanguageTag(code.substringBefore('_')).getDisplayLanguage(Locale.ENGLISH)
                 .takeIf { it.isNotBlank() && !it.equals(code, true) }?.let { "$it ($code)" } ?: code
         }
@@ -95,16 +91,19 @@ internal class TesseractOcr(languages: OcrLanguages, codes: List<String>) : Clos
             api.recycle()
             throw PdfMasterException(ErrorCode.OCR_LANGUAGE_MISSING, missing.joinToString { OcrLanguages.displayName(it) }.ifEmpty { null })
         }
-        if (!api.init(languages.dataPath, codes.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY)) {
+        // The first language leads. English goes last, because it otherwise claims parts of words in other scripts.
+        if (!api.init(languages.dataPath, codes.sortedBy { it == "eng" }.joinToString("+"), TessBaseAPI.OEM_LSTM_ONLY)) {
             api.recycle()
             throw PdfMasterException(ErrorCode.OCR_FAILED)
         }
         api.pageSegMode = 3 // fully automatic layout analysis
     }
 
+    /** Reads a page. The bitmap's background is evened out in place first, which photos taken by hand depend on. */
     fun recognize(bitmap: Bitmap): OcrPage = PdfFiles.guard {
+        if (bitmap.isMutable) ImagePipeline.evenOut(bitmap)
         api.setImage(bitmap)
-        api.setVariable("user_defined_dpi", "300")
+        api.setVariable("user_defined_dpi", OCR_DPI.toString())
         val text = api.utF8Text.orEmpty()
         val words = ArrayList<OcrWord>()
         val w = bitmap.width.toFloat()
@@ -156,67 +155,8 @@ internal class OcrCheckpoint(private val dir: File) {
     }
 }
 
-/** Adds invisible, selectable text on top of a scanned page. The page image itself is not modified. */
-internal class TextLayer(private val context: Context, private val doc: PDDocument) {
-    private val fonts = HashMap<String, PDFont>()
-    private val order = listOf("NotoSans-Regular.ttf", "NotoSansBengali-Regular.ttf", "NotoSansDevanagari-Regular.ttf")
-    private fun font(name: String) = fonts.getOrPut(name) { context.assets.open("fonts/$name").use { PDType0Font.load(doc, it, true) } }
-
-    private fun encodable(f: PDFont, s: String) = runCatching { f.getStringWidth(s) }.getOrNull()?.takeIf { it > 0 }
-
-    /** Splits text into runs a bundled font can encode. Characters without a font are left out. */
-    private fun runs(text: String): List<Pair<PDFont, String>> {
-        for (n in order) if (encodable(font(n), text) != null) return listOf(font(n) to text)
-        val out = ArrayList<Pair<PDFont, StringBuilder>>()
-        var i = 0
-        while (i < text.length) {
-            val c = text.codePointAt(i)
-            val s = String(Character.toChars(c))
-            i += s.length
-            val f = order.firstOrNull { n -> runCatching { font(n).encode(s) }.isSuccess }?.let(::font) ?: continue
-            if (out.lastOrNull()?.first === f) out.last().second.append(s) else out += f to StringBuilder(s)
-        }
-        return out.map { it.first to it.second.toString() }
-    }
-
-    /** Returns the number of words written. */
-    fun add(page: PDPage, words: List<OcrWord>): Int {
-        if (words.isEmpty()) return 0
-        val box = page.box
-        val shown = box.displayed
-        var written = 0
-        PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
-            cs.saveGraphicsState()
-            cs.transform(PageTransform.displayedToUser(box).toBox())
-            cs.beginText()
-            cs.setRenderingMode(RenderingMode.NEITHER)
-            for (w in words) {
-                val runs = runs(w.text)
-                val total = runs.sumOf { (f, s) -> (encodable(f, s) ?: 0f).toDouble() }.toFloat()
-                if (total <= 0f) continue
-                val x = w.left * shown.width
-                val height = (w.bottom - w.top) * shown.height
-                val width = (w.right - w.left) * shown.width
-                val size = (height * 0.85f).coerceAtLeast(1f)
-                val y = shown.height - w.bottom * shown.height + height * 0.18f
-                // Stretch the text so that selecting it matches the printed word.
-                val k = width / (total / 1000f * size)
-                var at = x
-                runs.forEachIndexed { i, (f, s) ->
-                    cs.setFont(f, size)
-                    cs.setTextMatrix(Matrix(k, 0f, 0f, 1f, at, y))
-                    val tail = if (i == runs.lastIndex && encodable(f, " ") != null) " " else ""
-                    cs.showText(s + tail)
-                    at += (encodable(f, s) ?: 0f) / 1000f * size * k
-                }
-                written++
-            }
-            cs.endText()
-            cs.restoreGraphicsState()
-        }
-        return written
-    }
-}
+/** Reads 6 pt print as well as 300 dpi does, and is faster. See PDF_ENGINE_EVALUATION.md. */
+private const val OCR_DPI = 250
 
 internal class TextOps(
     private val context: Context,
@@ -241,7 +181,7 @@ internal class TextOps(
                         skipped++
                     } else {
                         results[i] = checkpoint.load(i) ?: run {
-                            val (bmp, _) = view.renderDpi(i, 300, ocrPixels())
+                            val (bmp, _) = view.renderDpi(i, OCR_DPI, ocrPixels())
                             try {
                                 ocr.recognize(bmp).also { checkpoint.store(i, it) }
                             } finally {
@@ -265,7 +205,7 @@ internal class TextOps(
         }
         val notes = ArrayList<String>()
         if (skipped > 0) notes += "$skipped page(s) already contained text and were left unchanged."
-        notes += if (words == 0 && results.isNotEmpty()) "No text was recognised." else "$words words were added as searchable text. Check important details: text recognition can make mistakes."
+        notes += if (words == 0 && results.isNotEmpty()) "No text was recognized." else "$words words were added as searchable text. Check important details: text recognition can make mistakes."
         return count to notes
     }
 
@@ -284,7 +224,7 @@ internal class TextOps(
                     if (text.none { it.isLetterOrDigit() } && codes.isNotEmpty()) {
                         val engine = ocr ?: TesseractOcr(languages, codes).also { ocr = it }
                         text = (checkpoint.load(i) ?: run {
-                            val (bmp, _) = view.renderDpi(i, 300, ocrPixels())
+                            val (bmp, _) = view.renderDpi(i, OCR_DPI, ocrPixels())
                             try {
                                 engine.recognize(bmp).also { checkpoint.store(i, it) }
                             } finally {

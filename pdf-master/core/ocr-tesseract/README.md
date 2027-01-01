@@ -14,5 +14,6 @@ Upstream only publishes through JitPack, so the library was built from the offic
 only the ABIs arm64-v8a, armeabi-v7a and x86_64 are built, and the JitPack repository line was removed. The source code is
 unmodified. Native libraries are aligned to 16 KB pages.
 
-Language models in `core/engine/src/main/assets/tessdata` come from https://github.com/tesseract-ocr/tessdata_fast
-(Apache-2.0).
+The English model in `core/engine/src/main/assets/tessdata` comes from https://github.com/tesseract-ocr/tessdata_fast
+(Apache-2.0). `core/engine/src/main/assets/glyphless.ttf` is `tessdata/pdf.ttf` from https://github.com/tesseract-ocr/tesseract
+(Apache-2.0). No other language is bundled. See `PDF_ENGINE_EVALUATION.md` for the reasons.

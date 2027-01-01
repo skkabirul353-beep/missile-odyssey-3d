@@ -19,7 +19,7 @@ class PageRangesTest {
         assertEquals(listOf(1, 2), ok("-2"))
         assertEquals(listOf(5, 4, 3), ok("5-3"))
         assertEquals(listOf(3, 1, 3), ok("3,1,,3"))
-        assertEquals("Bengali digits work too", listOf(1, 2, 3), ok("১-৩"))
+        assertEquals("digits of other scripts work too", listOf(1, 2, 3), ok("١-٣"))
     }
 
     @Test fun rejects() {

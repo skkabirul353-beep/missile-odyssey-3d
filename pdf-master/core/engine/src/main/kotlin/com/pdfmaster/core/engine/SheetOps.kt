@@ -286,3 +286,8 @@ internal class ImagePdfWriter(private val files: PdfFiles, private val budget: M
         }
     }
 }
+
+/** Page size, picture rectangle and clip area of one picture page. Public so that previews use the exporter's own maths. */
+object ImagePagePlan {
+    fun place(item: ImageItem, s: com.pdfmaster.core.domain.ImagePdfSettings): Triple<SizePt, RectPt, RectPt> = ImagePdfWriter.place(item, s)
+}

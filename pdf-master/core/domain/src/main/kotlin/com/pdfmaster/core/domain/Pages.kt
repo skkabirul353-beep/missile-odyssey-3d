@@ -64,7 +64,7 @@ fun PageRef.rotated(degrees: Int): PageRef = when (this) {
 // ------------------------------------------------------------ saved projects
 
 @Serializable
-enum class ProjectKind(val label: String) { ORGANIZE("Organize pages"), ANNOTATE("Annotate"), IMAGES("Images to PDF"), SCAN("Scan") }
+enum class ProjectKind(val label: String) { ORGANIZE("Organize pages"), ANNOTATE("Annotate"), IMAGES("Images to PDF"), SCAN("Scan"), CARDS("ID card layout") }
 
 @Serializable
 data class OrganizeState(val sources: List<SourceFile>, val list: PageList, val outputName: String)
@@ -78,4 +78,9 @@ data class AnnotateState(
 )
 
 @Serializable
-data class ImagesState(val images: List<ImageItem>, val settings: ImagePdfSettings, val outputName: String)
+data class ImagesState(
+    val images: List<ImageItem>,
+    val settings: ImagePdfSettings,
+    val outputName: String,
+    val cards: CardSheetSettings? = null,
+)

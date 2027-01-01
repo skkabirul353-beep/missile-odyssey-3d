@@ -7,7 +7,7 @@ object FileNames {
     /** Makes user input safe as a file name without an extension. Keeps non-Latin scripts intact. */
     fun sanitize(name: String, fallback: String = "Document"): String {
         var s = name.replace(illegal, " ").replace(Regex("\\s+"), " ").trim().trim('.').trim()
-        // File systems limit names to 255 bytes, and Bengali letters take three bytes each.
+        // File systems limit names to 255 bytes, and letters of many scripts take two to four bytes each.
         while (s.toByteArray(Charsets.UTF_8).size > MAX_BASE_BYTES) {
             s = s.substring(0, s.offsetByCodePoints(s.length, -1))
         }

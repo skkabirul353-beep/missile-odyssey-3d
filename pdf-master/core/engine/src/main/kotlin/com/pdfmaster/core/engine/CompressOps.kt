@@ -62,7 +62,8 @@ internal class Compressor(private val files: PdfFiles, private val budget: Memor
             ctx.progress(uses.size + 1, uses.size + 1)
             val notes = ArrayList<String>()
             if (skipped > 0) notes += "$skipped picture(s) use a format that was left unchanged to protect quality."
-            val smaller = target.length() < source.length()
+            // A few saved bytes are not worth a second file.
+            val smaller = target.length() < source.length() * 98 / 100
             if (!smaller) {
                 notes.add(0, if (uses.isEmpty()) {
                     "This PDF contains no pictures to compress, so it cannot be made smaller without damaging it."
@@ -70,7 +71,7 @@ internal class Compressor(private val files: PdfFiles, private val budget: Memor
                     "This PDF is already well compressed. No smaller version was possible at this level."
                 })
             } else if (changed == 0) {
-                notes.add(0, "Only the file structure could be reduced; the pictures are already compact.")
+                notes.add(0, if (uses.isEmpty()) "This PDF has no pictures, so only its file structure could be reduced." else "Only the file structure could be reduced; the pictures are already compact.")
             }
             Outcome(smaller, notes.joinToString(" ").ifEmpty { null })
         }

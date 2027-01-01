@@ -24,6 +24,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 object ImagePipeline {
+    private const val BINS = 32
     /** Reads size and orientation without decoding pixels. Returns null for files Android cannot decode. */
     fun inspect(file: File): Triple<Int, Int, String>? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -149,6 +150,46 @@ object ImagePipeline {
     }
 
     /**
+     * Turns the bitmap grey and divides it by the brightness of the paper around each pixel. Shadows disappear, while
+     * strokes keep their shape. Text recognition fails on unevenly lit photos without this step.
+     *
+     * The paper brightness is the 80th percentile of each grid cell, because an average would sink near dense text.
+     */
+    fun evenOut(b: Bitmap) {
+        val w = b.width
+        val h = b.height
+        val cell = max(8, max(w, h) / 96)
+        val gw = (w + cell - 1) / cell
+        val gh = (h + cell - 1) / cell
+        val bins = IntArray(gw * gh * BINS)
+        val row = IntArray(w)
+        for (y in 0 until h) {
+            b.getPixels(row, 0, w, 0, y, w, 1)
+            val g = y / cell * gw
+            for (x in 0 until w) bins[(g + x / cell) * BINS + (lum(row[x]) * BINS shr 8)]++
+        }
+        val paper = IntArray(gw * gh) { c ->
+            val total = (0 until BINS).sumOf { bins[c * BINS + it] }
+            var above = 0
+            var i = BINS
+            while (i > 0 && above * 5 <= total) above += bins[c * BINS + --i]
+            (i * 2 + 1) * 128 / BINS
+        }
+        val lit = around(paper, gw, gh, 1) { it.max() }
+        val grid = around(lit, gw, gh, 2) { it.average().toInt() }
+        interpolate(b, cell, gw, gh, grid) { lum, mean, _ ->
+            val v = min(255, lum * 255 / max(40, mean))
+            Color.rgb(v, v, v)
+        }
+    }
+
+    private fun around(g: IntArray, gw: Int, gh: Int, r: Int, f: (List<Int>) -> Int) = IntArray(g.size) { i ->
+        val cx = i % gw
+        val cy = i / gw
+        f(buildList { for (y in max(0, cy - r)..min(gh - 1, cy + r)) for (x in max(0, cx - r)..min(gw - 1, cx + r)) add(g[y * gw + x]) })
+    }
+
+    /**
      * Visits every pixel with its luminance and the mean luminance around it. Means come from a coarse grid, which
      * needs a fraction of the memory of a full integral image.
      */
@@ -183,6 +224,13 @@ object ImagePipeline {
             }
             grid[gy * gw + gx] = (s / max(1, n)).toInt()
         }
+        interpolate(b, cell, gw, gh, grid, f)
+    }
+
+    private inline fun interpolate(b: Bitmap, cell: Int, gw: Int, gh: Int, grid: IntArray, f: (lum: Int, mean: Int, color: Int) -> Int) {
+        val w = b.width
+        val h = b.height
+        val row = IntArray(w)
         for (y in 0 until h) {
             b.getPixels(row, 0, w, 0, y, w, 1)
             val fy = ((y + 0.5f) / cell - 0.5f).coerceIn(0f, gh - 1f)

@@ -40,7 +40,7 @@ import kotlin.math.sin
 /**
  * Draws overlay elements on an Android canvas whose unit is one PDF point. The same code paints the editor preview and
  * the exported PDF, so what the user sees is what is written. Text goes through Android's text stack, which shapes
- * Bengali, Hindi and other complex scripts correctly.
+ * complex and right-to-left scripts correctly.
  */
 object OverlayRenderer {
     fun paint(e: TextElement): TextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {

@@ -377,7 +377,13 @@ object CardPlanner {
                 LineSeg(c.right + g, c.top, c.right + g + l, c.top), LineSeg(c.right, c.top - g - l, c.right, c.top - g),
                 LineSeg(c.left - g - l, c.bottom, c.left - g, c.bottom), LineSeg(c.left, c.bottom + g, c.left, c.bottom + g + l),
                 LineSeg(c.right + g, c.bottom, c.right + g + l, c.bottom), LineSeg(c.right, c.bottom + g, c.right, c.bottom + g + l),
-            )
+            ).filter { m ->
+                // With tight spacing a mark would be printed onto the neighbouring card.
+                plan.placements.none { o ->
+                    maxOf(m.x1, m.x2) > o.cell.left && minOf(m.x1, m.x2) < o.cell.right &&
+                        maxOf(m.y1, m.y2) > o.cell.top && minOf(m.y1, m.y2) < o.cell.bottom
+                }
+            }
         }
     }
 }

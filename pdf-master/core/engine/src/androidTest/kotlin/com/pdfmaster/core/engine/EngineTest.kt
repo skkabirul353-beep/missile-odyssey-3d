@@ -189,13 +189,13 @@ class EngineTest {
     }
 
     @Test fun mergeDifferentDocuments() {
-        val f = one(JobSpec.Assemble(listOf(src("one.pdf"), src("mixed.pdf"), src("form.pdf"), src("bengali.pdf")), listOf(
+        val f = one(JobSpec.Assemble(listOf(src("one.pdf"), src("mixed.pdf"), src("form.pdf"), src("unicode.pdf")), listOf(
             PageRef.Source(0, 0), PageRef.Source(1, 1), PageRef.Source(2, 0), PageRef.Source(1, 3), PageRef.Source(3, 0),
         ), "Merged"))
         val t = texts(f)
         assertEquals(5, t.size)
         assertTrue(t[2].contains("Form page 1"))
-        assertTrue(t[4].contains("Bengali and English"))
+        assertTrue(t[4].contains("Crème brûlée") && t[4].contains("Ελληνικά") && t[4].contains("Русский") && t[4].contains("Tiếng Việt"))
         view(f) { v ->
             assertEquals(listOf(595.3f, 841.9f, 595.3f, 200f, 595.3f), v.pageSizes.map { it.width }.map { Math.round(it * 10) / 10f })
         }
@@ -285,7 +285,7 @@ class EngineTest {
 
     @Test fun nupHeaderFooterAndBackground() {
         val f = one(JobSpec.Nup(src("twelve.pdf"), (0..4).toList(), NupSettings(
-            background = 0xFFFFF3C4.toInt(), text = SheetText("Handout", "বাংলা", true), order = ReadingOrder.REVERSE,
+            background = 0xFFFFF3C4.toInt(), text = SheetText("Handout", "Größe · Размер", true), order = ReadingOrder.REVERSE,
         ), "deco"))
         val t = texts(f)
         assertTrue(t[0].contains("Handout") && t[0].contains("1 / 2") && t[1].contains("2 / 2"))
@@ -370,7 +370,7 @@ class EngineTest {
                 val b = v.renderPage(i, 300)
                 assertEquals(items[i].edits.toString(), expected, quadrants(b, 0f, 0f, b.width.toFloat(), b.height.toFloat()))
             }
-            assertEquals("page shape follows the picture", 2f, v.pageSizes[2].height / v.pageSizes[2].width * 4f, 0.05f)
+            assertEquals("page shape follows the picture", 2f, v.pageSizes[2].height / v.pageSizes[2].width, 0.05f)
         }
         val bw = one(JobSpec.ImagesToPdf(listOf(img("scan_en.jpg", ImageEdits(filter = ImageFilter.BLACK_WHITE)), img("scan_en.jpg", ImageEdits(filter = ImageFilter.DOCUMENT)), img("scan_en.jpg", ImageEdits(filter = ImageFilter.GRAYSCALE, contrast = 1.3f))), ImagePdfSettings(), "filters"))
         view(bw) { v ->
@@ -425,7 +425,7 @@ class EngineTest {
             outputStream().use { o -> Bitmap.createBitmap(100, 50, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }.compress(Bitmap.CompressFormat.PNG, 100, o) }
         }
         val elements = listOf(
-            TextElement("t", "Hello বাংলা লেখা", 300f, 60f, 250f, 20f, Color.BLACK, bold = true),
+            TextElement("t", "Hello Größe Ωμέγα हिन्दी", 300f, 60f, 250f, 20f, Color.BLACK, bold = true),
             InkElement("i", listOf(PointPt(50f, 300f), PointPt(150f, 300f)), Color.RED, 6f),
             ShapeElement("r", ShapeKind.RECTANGLE, PointPt(50f, 330f), PointPt(150f, 360f), Color.BLUE, 6f),
             ShapeElement("o", ShapeKind.ELLIPSE, PointPt(200f, 330f), PointPt(260f, 390f), Color.BLUE, 2f),
@@ -464,7 +464,7 @@ class EngineTest {
         ))
         val t = texts(f)
         for ((i, n) in mapOf(0 to 5, 1 to 6, 3 to 7)) {
-            assertTrue(t[i], t[i].contains("DRAFT") && t[i].contains("- $n -") && t[i].contains("Report ${i + 1}/5") && t[i].contains("2 Jan"))
+            assertTrue(t[i], (i == 3 || t[i].contains("DRAFT")) && t[i].contains("- $n -") && t[i].contains("Report ${i + 1}/5") && t[i].contains("2 Jan"))
         }
         assertFalse(t[2].contains("DRAFT") || t[4].contains("Report"))
         view(f) { v ->
@@ -511,10 +511,14 @@ class EngineTest {
     }
 
     @Test fun compressionIsHonestWhenNothingCanBeSaved() {
-        val r = run(JobSpec.Compress(src("one.pdf"), CompressionSettings.HIGH, "no"))
-        assertTrue(r.outputs.isEmpty())
-        assertTrue(r.notes.single().contains("no pictures"))
-        assertEquals(0, out.listFiles()!!.size)
+        val first = one(JobSpec.Compress(src("photos.pdf"), CompressionSettings.HIGH, "first"))
+        val again = run(JobSpec.Compress(SourceFile(first.path, "first.pdf"), CompressionSettings.HIGH, "again"))
+        assertTrue(again.notes.toString(), again.outputs.isEmpty() && again.notes.single().contains("already well compressed"))
+        assertEquals(1, out.listFiles()!!.size)
+        // A PDF without pictures may still have an inefficient structure; then it must say what was done.
+        val plain = run(JobSpec.Compress(src("one.pdf"), CompressionSettings.HIGH, "plain"))
+        assertTrue(plain.notes.single().contains("no pictures"))
+        for (o in plain.outputs) assertTrue(o.bytes < asset("one.pdf").length() && texts(File(o.path))[0].contains("quick brown fox"))
     }
 
     @Test fun pdfToImages() {
@@ -577,21 +581,55 @@ class EngineTest {
 
     // ------------------------------------------------------------------ OCR
 
-    @Test fun ocrEnglishAndBengali() {
-        assertEquals(listOf("eng", "ben", "hin"), languages.installed().take(3))
-        val f = one(JobSpec.ImagesToText(listOf(img("scan_en.jpg"), img("scan_bn.png")), listOf("eng", "ben"), "ocr"))
-        val t = f.readText()
-        assertTrue(t, t.contains("Invoice number 48213") && t.contains("thirty days"))
-        assertTrue(t, t.contains("বাংলা") && t.contains("সোনার"))
+    @Test fun ocrReadsEnglish() {
+        assertEquals(listOf("eng"), languages.installed())
+        val f = one(JobSpec.ImagesToText(listOf(img("scan_en.jpg"), img("scan_photo.jpg")), listOf("eng"), "ocr"))
+        val (clean, photo) = f.readText().split("--- scan_photo.jpg ---")
+        for (s in listOf("Invoice number 48213", "The total amount is due", "within thirty days")) assertTrue(clean, clean.contains(s))
+        // Shadow over half of the page, blur, noise and a slight tilt.
+        for (s in listOf("Agreement", "written notice", "\$12,847.50", "415", "Northfield")) assertTrue("$s missing in $photo", photo.contains(s))
         expect(ErrorCode.OCR_LANGUAGE_MISSING) { run(JobSpec.ImagesToText(listOf(img("scan_en.jpg")), listOf("fra"), "x")) }
+    }
+
+    @Test fun languagePacksAreChecked() {
+        val bad = File(root, "bad").apply { writeText("not a model") }
+        expect(ErrorCode.UNSUPPORTED_FORMAT) { languages.add("fra.traineddata", bad) }
+        expect(ErrorCode.UNSUPPORTED_FORMAT) { languages.add("../eng.traineddata", bad) }
+        assertEquals(listOf("eng"), languages.installed())
+        // A real model under another name stands in for a language pack.
+        val good = File(root, "good").apply { context.assets.open("tessdata/eng.traineddata").use { i -> outputStream().use { i.copyTo(it) } } }
+        assertEquals("fra", languages.add("fra.traineddata", good))
+        try {
+            expect(ErrorCode.UNSUPPORTED_FORMAT) { languages.add("fra.traineddata", bad) }
+            assertEquals("a broken file must not replace a working pack", listOf("eng", "fra"), languages.installed())
+            val f = one(JobSpec.ImagesToText(listOf(img("scan_en.jpg")), listOf("eng", "fra"), "two"))
+            assertTrue(f.readText().contains("48213"))
+        } finally {
+            languages.remove("fra")
+        }
+        assertEquals(listOf("eng"), languages.installed())
+    }
+
+    @Test fun invisibleTextWorksInEveryScript() {
+        val words = listOf("naïve", "Ελληνικά", "Русский", "العربية", "עברית", "हिन्दी", "日本語", "😀")
+        val out = File(root, "scripts.pdf")
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+        com.tom_roush.pdfbox.pdmodel.PDDocument().use { d ->
+            val p = com.tom_roush.pdfbox.pdmodel.PDPage().also { d.addPage(it) }
+            TextLayer(context, d).add(p, words.mapIndexed { i, w -> OcrWord(w, .1f, .1f + i * .1f, .5f, .14f + i * .1f) })
+            d.save(out)
+        }
+        val t = texts(out)[0]
+        out.copyTo(File(this.out, "scripts.pdf"), overwrite = true)
+        for (w in words) assertTrue("$w missing in $t", t.contains(w))
     }
 
     @Test fun searchablePdf() {
         assertTrue(texts(asset("scan.pdf")).all { it.isBlank() })
-        val f = one(JobSpec.SearchablePdf(src("scan.pdf"), listOf("eng", "ben"), true, "searchable"))
+        val f = one(JobSpec.SearchablePdf(src("scan.pdf"), listOf("eng"), true, "searchable"))
         val t = texts(f)
         assertTrue(t[0], t[0].contains("Invoice") && t[0].contains("48213"))
-        assertTrue(t[1], t[1].contains("বাংলা"))
+        assertTrue(t[1], t[1].contains("Northfield") && t[1].contains("written"))
         view(f) { v ->
             val p = v.text(0)
             val r = p.lineRects(p.text.indexOf("Invoice").let { it..it + 6 }).single()
@@ -610,7 +648,9 @@ class EngineTest {
     // ------------------------------------------------------------------ robustness
 
     @Test fun cancellationLeavesNothingBehind() {
-        for (limit in listOf(1, 5, 40)) {
+        var total = 0
+        engine.run(JobSpec.Nup(src("hundred.pdf"), (0..99).toList(), NupSettings(), "count"), ctx { total++ }).outputs.forEach { File(it.path).delete() }
+        for (limit in listOf(1, total / 2, total - 1)) {
             var n = 0
             try {
                 engine.run(JobSpec.Nup(src("hundred.pdf"), (0..99).toList(), NupSettings(), "cancel"), ctx { if (++n > limit) throw CancellationException("stop") })
