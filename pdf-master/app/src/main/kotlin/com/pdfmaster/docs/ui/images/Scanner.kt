@@ -88,7 +88,9 @@ import com.pdfmaster.docs.ui.components.PrimaryButton
 import com.pdfmaster.docs.ui.components.TonalButton
 import com.pdfmaster.docs.ui.theme.Space
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.min
 
 @Composable
@@ -196,7 +198,8 @@ private fun CameraView(vm: ImagesViewModel, photos: () -> Unit, onDone: () -> Un
     // error, which shows the message, and then the camera starts again.
     LaunchedEffect(taking) {
         if (!taking) return@LaunchedEffect
-        delay(CAMERA_TIMEOUT_MS)
+        // Real time, whatever clock drives the screen's animations.
+        withContext(Dispatchers.Main) { delay(CAMERA_TIMEOUT_MS) }
         runCatching { ProcessCameraProvider.awaitInstance(context).unbindAll() }
         restarts++
     }

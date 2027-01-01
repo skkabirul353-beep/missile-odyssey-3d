@@ -15,10 +15,9 @@ hardware acceleration. The app is therefore not declared complete.
 | Android lint | – | No errors | 30 hints of low priority |
 
 22 interface tests passed in one complete run. After that the scanner changed and a camera test was added. Passed again
-on the final build so far: all unit and engine tests, scansWithTheCamera and readsEnglishFromAScan. **Still running:**
-picturesBecomeAPdf, makesAScanSearchable, laysOutIdCards and everyToolOpens, which use the changed parts and passed before the last
-change. The other 17 were not repeated, because nothing they use changed. Tests that failed earlier are listed under "Problems
-found and fixed".
+after that change: all unit and engine tests and the six interface tests that use the changed parts (scansWithTheCamera,
+picturesBecomeAPdf, laysOutIdCards, readsEnglishFromAScan, makesAScanSearchable, everyToolOpens). The other 17 were not repeated,
+because nothing they use changed. Tests that failed earlier are listed under "Problems found and fixed".
 
 ## Builds
 
@@ -84,7 +83,7 @@ photo pickers are answered by the test.
 | The titles on the Home screen were black on dark blue in dark mode | Unreadable | Fixed |
 | The package claimed about 80 languages from libraries | Wrong language list in the store | Fixed: English only |
 | The live paper search kept the processor busy and slowed down a photo that was just taken | Scanner very slow on slow devices | Fixed: faster search with the same results on 300 pictures; pauses while a photo is processed |
-| If the camera stopped answering, the shutter waited forever | Scanner stuck | Changed: after 30 seconds a message should appear and the camera restart. **Not confirmed by a test yet** |
+| If the camera stopped answering, the shutter waited forever | Scanner stuck | **Open.** The first version of a 30-second restart failed its test: it never started. The timer was changed and is being tested again |
 | The shutter button had no name for screen readers | Not usable with TalkBack | Fixed |
 | `everyToolOpens` tapped a heading with the same name and did not really open the scanner | The scanner counted as tested although it was not | Test corrected, passed |
 | Five tests had wrong expectations or timing | Failed although the app was right | Tests corrected, passed |
