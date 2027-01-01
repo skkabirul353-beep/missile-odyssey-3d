@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.tools
 
+import com.pdfmaster.docs.ui.components.shrink
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -278,8 +279,8 @@ fun CompressFields(s: CompressionSettings, onChange: (CompressionSettings) -> Un
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(l.icon, null, Modifier.size(24.dp), tint = if (on) c.primary else c.onSurfaceVariant)
-                Text(l.name, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                Text(l.hint, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
+                Text(l.name, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, autoSize = shrink(MaterialTheme.typography.labelLarge))
+                Text(l.hint, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, autoSize = shrink(MaterialTheme.typography.labelSmall))
             }
         }
     }

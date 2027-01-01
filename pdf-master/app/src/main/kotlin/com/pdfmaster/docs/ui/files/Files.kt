@@ -211,7 +211,7 @@ fun FilesScreen(onOpen: (Uri) -> Unit, vm: FilesViewModel = hiltViewModel()) {
                     else {
                         val open = { d: DocumentEntity -> if (tab == FileTab.TRASH) sheetId = d.id else if (d.isPdf) nav.viewer(d.id) else nav.openExternally(d.id) }
                         LazyVerticalGrid(
-                            if (asGrid == true) GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp >= 840) 190.dp else 152.dp) else GridCells.Adaptive(320.dp), Modifier.testTag("files"), contentPadding = PaddingValues(Space.l),
+                            if (asGrid == true) GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp >= 840) 190.dp else 136.dp) else GridCells.Adaptive(320.dp), Modifier.testTag("files"), contentPadding = PaddingValues(Space.l),
                             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(docs, { it.id }, contentType = { asGrid }) { d ->

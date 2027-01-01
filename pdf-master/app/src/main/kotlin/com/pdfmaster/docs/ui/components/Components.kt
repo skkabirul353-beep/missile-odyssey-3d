@@ -1,5 +1,9 @@
 package com.pdfmaster.docs.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -96,7 +100,7 @@ fun AppTopBar(title: String, onBack: (() -> Unit)?, subtitle: String? = null, ac
         Column {
             Text(title, style = if (onBack == null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     },
@@ -152,6 +156,9 @@ fun ActionIcon(icon: ImageVector, label: String, onClick: () -> Unit, enabled: B
     }
 }
 
+/** Lets short captions shrink a little instead of losing letters when the user's text size is large. */
+internal fun shrink(style: TextStyle) = TextAutoSize.StepBased(7.sp, style.fontSize, 0.5.sp)
+
 /** Icon with a caption for contextual toolbars. */
 @Composable
 fun LabeledAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, modifier: Modifier = Modifier) {
@@ -170,7 +177,7 @@ fun LabeledAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint = fg)
         Spacer(Modifier.height(3.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, autoSize = shrink(MaterialTheme.typography.labelSmall))
     }
 }
 
@@ -448,7 +455,10 @@ private val swatchNames = listOf("Black", "White", "Red", "Orange", "Yellow", "G
 /** Colour picker. Keeps the alpha of [color] unchanged. */
 @Composable
 fun ColorRow(color: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, size: Dp = 36.dp) {
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    // The chosen color is in sight from the start.
+    val first = swatches.indexOfFirst { (it and 0xFFFFFF).toInt() == (color and 0xFFFFFF) }
+    val scroll = rememberScrollState(with(LocalDensity.current) { ((first - 3).coerceAtLeast(0) * 50).dp.roundToPx() })
+    Row(modifier.fillMaxWidth().horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         swatches.forEachIndexed { i, c ->
             val rgb = (c and 0xFFFFFF).toInt()
             val on = (color and 0xFFFFFF) == rgb

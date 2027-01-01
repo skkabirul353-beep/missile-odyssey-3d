@@ -126,7 +126,10 @@ class ScreensTest {
     }
 
     private fun wait(m: SemanticsMatcher) = ui.waitUntilAtLeastOneExists(m, 30_000)
-    private fun tap(text: String) { val m = (hasText(text) or hasContentDescription(text)) and hasClickAction(); wait(m); ui.onAllNodes(m).onLast().apply { runCatching { performScrollTo() } }.performClick() }
+    private fun tap(text: String) { val m = (hasText(text) or hasContentDescription(text)) and hasClickAction()
+        if (ui.onAllNodes(m).fetchSemanticsNodes().isEmpty()) { ui.waitForIdle(); ui.onAllNodes(hasScrollToNodeAction()).let { l -> if (l.fetchSemanticsNodes().size == 1) runCatching { l.onFirst().performScrollToNode(m) } } }
+        wait(m)
+        ui.onAllNodes(m).onLast().apply { runCatching { performScrollTo() } }.performClick() }
     private fun nav(tab: String) = tap(tab)
     private fun back() { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("Back") or hasContentDescription("Close camera")).onFirst().performClick(); ui.waitForIdle() }
 

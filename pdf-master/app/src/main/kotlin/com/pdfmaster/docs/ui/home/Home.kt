@@ -274,7 +274,7 @@ private fun Greeting(rail: Boolean, onSettings: () -> Unit) = Row(Modifier.heigh
     }
     Column(Modifier.weight(1f)) {
         Text("PDF Master", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-        Text("${greeting()}. What would you like to do?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340) greeting() else "${greeting()}. What would you like to do?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (!rail) ActionIcon(Ic.Settings, "Settings", onSettings)
 }

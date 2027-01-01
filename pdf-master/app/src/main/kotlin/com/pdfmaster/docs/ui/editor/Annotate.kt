@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.editor
 
+import androidx.compose.ui.platform.LocalConfiguration
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -449,8 +450,10 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
     }
     val colors = MaterialTheme.colorScheme
     val styled = cur != null || vm.pen.hasStyle
+    // Five actions fill the bar of a narrow phone; a title of two letters would help nobody.
+    val narrow = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340
     AppScaffold(
-        if (tool == Tool.SIGN) "Sign" else tool.title, nav::back, "Saved automatically",
+        if (narrow) "" else if (tool == Tool.SIGN) "Sign" else tool.title, nav::back, if (narrow) null else "Saved automatically",
         actions = {
             ActionIcon(Ic.Undo, "Undo", vm::undo, vm.history.canUndo)
             ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)

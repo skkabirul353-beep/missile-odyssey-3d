@@ -119,7 +119,7 @@ fun QuickActionCard(text: String, icon: ImageVector, modifier: Modifier = Modifi
     ) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.16f)), Alignment.Center) { Icon(icon, null, Modifier.size(28.dp), tint = Color.White) }
         Spacer(Modifier.height(Space.s))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, minLines = 2)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, minLines = 2, autoSize = shrink(MaterialTheme.typography.labelMedium))
     }
 }
 

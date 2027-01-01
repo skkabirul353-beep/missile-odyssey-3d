@@ -443,7 +443,7 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
     val marked = mode == Tool.DELETE
     val title = if (selected.isEmpty()) mode.title else if (marked) "${selected.size} to delete" else "${selected.size} selected"
     AppScaffold(
-        title, if (selected.isEmpty()) nav::back else ({ vm.selection = emptySet() }), if (selected.isEmpty()) "${pages(list.size)} · saved automatically" else null,
+        title, if (selected.isEmpty()) nav::back else ({ vm.selection = emptySet() }), if (selected.isEmpty()) pages(list.size) + (if (LocalConfiguration.current.screenWidthDp < 360) "" else " · saved automatically") else null,
         actions = {
             ActionIcon(Ic.Undo, "Undo", vm::undo, vm.history.canUndo)
             ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)
@@ -502,7 +502,7 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.extra.canvas)) {
             // Short documents and big screens have room for larger pages.
-            val tile = tileSizes[density] * (if (LocalConfiguration.current.screenWidthDp >= 600 || list.size <= 6 && density == 1) 1.35f else 1f)
+            val tile = tileSizes[density] .coerceAtMost(((LocalConfiguration.current.screenWidthDp - 36) / 2).dp / 1.35f) * (if (LocalConfiguration.current.screenWidthDp >= 600 || list.size <= 6 && density == 1) 1.35f else 1f)
             val grid = rememberLazyGridState()
             val reorder = rememberReorderableLazyGridState(grid) { from, to -> vm.drag(from.index, to.index) }
             LazyVerticalGrid(
