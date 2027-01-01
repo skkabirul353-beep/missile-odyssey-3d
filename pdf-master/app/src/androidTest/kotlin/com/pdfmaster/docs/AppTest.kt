@@ -35,12 +35,17 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
 @OptIn(ExperimentalTestApi::class)
+/**
+ * Some tests are skipped on a development machine: Robolectric has no Android PdfDocument, no text recognition and no camera,
+ * and its simulated windows never come to rest while a dialog with a text field is open. Those run on a device only.
+ */
 @RunWith(AndroidJUnit4::class)
 class AppTest : AppTestBase() {
     // ------------------------------------------------------------------ tests
@@ -63,6 +68,7 @@ class AppTest : AppTestBase() {
         val doc = seed("twelve.pdf")
         launch()
         for (t in tools) {
+            if (t == Tool.SCAN && onHost) continue // there is no camera
             openTool(t)
             if (t.takesPdf) {
                 tap(doc.name)
@@ -75,6 +81,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun organizesPages() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("twelve.pdf")
         launch()
         openTool(Tool.ORGANIZE, doc)
@@ -117,6 +124,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun splitsCompressesAndStamps() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("twelve.pdf")
         launch()
         openTool(Tool.SPLIT, doc)
@@ -143,6 +151,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun compressesPictures() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("photos.pdf")
         launch()
         openTool(Tool.COMPRESS, doc)
@@ -162,6 +171,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun readsEnglishFromAScan() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("scan.pdf")
         launch()
         openTool(Tool.TEXT, doc)
@@ -171,6 +181,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun makesAScanSearchable() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("scan.pdf")
         launch()
         openTool(Tool.SEARCHABLE, doc)
@@ -225,12 +236,13 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun savesAndSharesTheResult() {
+        assumeFalse("Needs a device", onHost)
         val target = File(parts.storage.share, "test/saved.pdf").apply { parentFile!!.mkdirs(); delete(); createNewFile() }
         val uri = FileProvider.getUriForFile(app, app.packageName + ".files", target)
         intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(ActivityResult(Activity.RESULT_OK, Intent().setData(uri)))
         intending(hasAction(Intent.ACTION_CHOOSER)).respondWith(ActivityResult(Activity.RESULT_OK, null))
         val doc = seed("one.pdf")
-        val original = link("one.pdf").let { inst.context.assets.open("one.pdf").readBytes() }
+        val original = bytes("one.pdf")
         launch()
         openTool(Tool.NUMBERS, doc)
         export()
@@ -271,6 +283,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun batchWorksOnSeveralFiles() {
+        assumeFalse("Needs a device", onHost)
         intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(picked(link("one.pdf"), link("twelve.pdf")))
         launch()
         openTool(Tool.BATCH)
@@ -282,6 +295,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun drawsOnAPage() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("one.pdf")
         launch()
         openTool(Tool.ANNOTATE, doc)
@@ -319,6 +333,7 @@ class AppTest : AppTestBase() {
      * One photo only: a software emulator drops camera messages under load, and a second photo then never arrives.
      */
     @Test fun scansWithTheCamera() {
+        assumeFalse("Needs a device", onHost)
         assumeTrue("This device has no camera", app.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
         launch()
         openTool(Tool.SCAN)
@@ -333,6 +348,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun aCanceledJobLeavesNothing() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("scan.pdf")
         val before = parts.storage.library.list().orEmpty().toList()
         launch()
@@ -347,6 +363,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun managesFiles() {
+        assumeFalse("Needs a device", onHost)
         val doc = seed("one.pdf")
         launch()
         tap("Files")
@@ -424,10 +441,10 @@ class AppTest : AppTestBase() {
         openTool(Tool.CROP, doc)
         ui.waitUntilAtLeastOneExists(hasTestTag("crop"), 60_000)
         val d = ui.onNodeWithTag("crop")
-        d.performTouchInput { swipe(Offset(20.dp.toPx(), 16.dp.toPx()), Offset(width * .4f, height * .3f), 500) }
+        d.performTouchInput { swipe(Offset(20.dp.toPx(), 16.dp.toPx()), Offset(width * .4f, height * .4f), 500) }
         wait("will be cropped")
         export()
-        val sizes = PdfRenderSession.open(app, File(doc.path!!)).use { it.pageSizes }
+        val sizes = PdfRenderSession.open(app, File(parts.storage.share, "test/photos.pdf")).use { it.pageSizes }
         PdfRenderSession.open(app, newest()).use { v -> v.pageSizes.forEachIndexed { i, s -> assertTrue("$s", s.width < sizes[i].width * .8f && s.height < sizes[i].height * .9f) } }
         ui.onNodeWithTag("done").performClick()
         openTool(Tool.GRAYSCALE, doc)
@@ -446,7 +463,7 @@ class AppTest : AppTestBase() {
     }
 
     @Test fun repairsADamagedFile() {
-        val bytes = inst.context.assets.open("twelve.pdf").readBytes()
+        val bytes = bytes("twelve.pdf")
         // The end of the file with its index is gone, as after an interrupted copy.
         val cut = String(bytes, Charsets.ISO_8859_1).lastIndexOf("startxref")
         val bad = File(parts.storage.share, "test/damaged.pdf").apply { parentFile!!.mkdirs(); writeBytes(bytes.copyOf(cut)) }
@@ -457,6 +474,31 @@ class AppTest : AppTestBase() {
         wait("Damaged or missing")
         export()
         assertEquals(12, pages(result().single()).size)
+    }
+
+    @Test fun longDocumentsStayUsable() {
+        assumeFalse("Needs a device", onHost)
+        val doc = seed("thousand.pdf")
+        launch()
+        openTool(Tool.NUP, doc)
+        tap("16")
+        wait("63 sheets")
+        backToTools()
+        openTool(Tool.ORGANIZE, doc)
+        wait("1000 pages")
+        ui.onNodeWithTag("pages").performScrollToIndex(989)
+        icon("Page 990")
+        tap("Delete")
+        wait("999 pages")
+        backToTools()
+        ui.onAllNodes(hasText("Files") and hasClickAction()).onFirst().performClick()
+        tap(doc.name)
+        ui.waitUntilAtLeastOneExists(hasTestTag("viewer"), 90_000)
+        icon("More")
+        tap("Go to page")
+        field("Page", "900")
+        tap("Go")
+        ui.waitUntilAtLeastOneExists(hasContentDescription("Page 900 of 1000"), 60_000)
     }
 
     @Test fun informationScreensHaveContent() {

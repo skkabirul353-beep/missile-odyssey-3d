@@ -18,6 +18,7 @@ import com.pdfmaster.docs.data.DocumentEntity
 import com.pdfmaster.docs.ui.Category
 import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,8 +27,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
@@ -36,8 +35,6 @@ import java.io.File
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], shadows = [DesktopPdf::class, DesktopPdf.Opener::class], instrumentedPackages = ["com.pdfmaster.core.engine"])
 class ScreensTest {
     @get:Rule val ui = createEmptyComposeRule()
     private val app: PdfMasterApp get() = ApplicationProvider.getApplicationContext()
@@ -106,6 +103,22 @@ class ScreensTest {
                 tab?.let { tap(it) }
                 look(name)
                 if (tab == null) back()
+            }
+            // Runs a tool for real and shows its finished result.
+            "RESULT" -> {
+                val t = Tool.valueOf(tab ?: "COMPRESS")
+                nav("Tools")
+                ui.onNodeWithTag("tools").performScrollToNode(hasText(t.title) and hasClickAction())
+                ui.onAllNodes(hasText(t.title) and hasClickAction()).onFirst().performClick()
+                if (t.takesPdf) tap(docs[0].name)
+                wait(hasTestTag("export") and isEnabled())
+                ui.onNodeWithTag("export").performClick()
+                ui.waitForIdle()
+                runBlocking(Dispatchers.IO) { app.queue.drain() } // WorkManager does this on a phone
+                wait(hasText("Share") and hasClickAction())
+                look(name)
+                back()
+                repeat(2) { if (ui.onAllNodesWithTag("tools").fetchSemanticsNodes().isEmpty()) back() }
             }
             else -> {
                 val t = Tool.valueOf(id)

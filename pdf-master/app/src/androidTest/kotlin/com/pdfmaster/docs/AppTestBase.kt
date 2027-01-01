@@ -54,10 +54,18 @@ abstract class AppTestBase {
     protected val inst = InstrumentationRegistry.getInstrumentation()
     protected val app: Context = inst.targetContext.applicationContext
     protected val parts get() = app as PdfMasterApp
+    private var worker: Thread? = null
     protected var scenario: ActivityScenario<MainActivity>? = null
 
     @Before fun start() {
         Intents.init()
+        if (onHost) {
+            // Every test gets a new data folder there, but FileProvider remembers the first one.
+            FileProvider::class.java.declaredFields.filter { java.lang.reflect.Modifier.isStatic(it.modifiers) && Map::class.java.isAssignableFrom(it.type) }.forEach { it.isAccessible = true; (it.get(null) as MutableMap<*, *>).clear() }
+            // Robolectric's buffers must be set up on this thread, before a background thread of the app needs them.
+            android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(4))
+            worker = kotlin.concurrent.thread(isDaemon = true) { runCatching { while (true) { Thread.sleep(100); runBlocking { parts.queue.drain() } } } }
+        }
         runBlocking {
             parts.documents.all.first().forEach { parts.documents.deleteForever(it.id) }
             parts.projects.projects.first().forEach { parts.projects.delete(it.id) }
@@ -67,15 +75,21 @@ abstract class AppTestBase {
     @After fun stop() {
         lastScreen = runCatching { texts() }.getOrElse { "unknown" }
         scenario?.close()
+        worker?.interrupt()
+        worker?.join(5_000)
         Intents.release()
     }
 
     // ---------------------------------------------------------------- helpers
 
+    /** True when the tests run on a development machine, where the documents lie in a folder and WorkManager does not start work. */
+    protected val onHost = android.os.Build.FINGERPRINT == "robolectric"
+    protected fun bytes(asset: String): ByteArray = if (onHost) File(System.getProperty("documents")!!, asset).readBytes() else inst.context.assets.open(asset).use { it.readBytes() }
+
     /** A content link as another app would hand it over. */
     protected fun link(asset: String): Uri {
         val f = File(parts.storage.share, "test/$asset").apply { parentFile!!.mkdirs() }
-        inst.context.assets.open(asset).use { i -> f.outputStream().use { i.copyTo(it) } }
+        f.writeBytes(bytes(asset))
         return FileProvider.getUriForFile(app, app.packageName + ".files", f)
     }
 

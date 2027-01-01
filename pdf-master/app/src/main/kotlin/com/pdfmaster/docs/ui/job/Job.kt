@@ -224,7 +224,7 @@ private fun SaveShare(files: List<DocumentEntity>) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.m)) {
         PrimaryButton(if (files.size == 1) "Save to device" else "Save all to folder", { nav.save(files.map { it.id }) }, Modifier.weight(1f).testTag("save"), Ic.Save)
         // Android limits how many files fit into one share action.
-        SecondaryButton("Share", { nav.share(files.map { it.id }) }, Modifier.weight(0.7f).testTag("share"), Ic.Share, files.size <= 100)
+        SecondaryButton("Share", { nav.share(files.map { it.id }) }, Modifier.weight(0.7f).heightIn(min = 52.dp).testTag("share"), Ic.Share, files.size <= 100)
     }
 }
 
@@ -239,7 +239,7 @@ private fun Single(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
                 Spacer(Modifier.height(Space.xl))
                 IconBadge(tool.icon, tool.accent(), 88.dp)
                 Text(if (j.status == JobStatus.QUEUED) "Waiting to start" else "Working on it", style = MaterialTheme.typography.headlineSmall)
-                ProcessingIndicator(j.title, j.done, j.total, detail = "You can leave this screen. The work continues.")
+                Panel { ProcessingIndicator(j.title, j.done, j.total, Modifier.padding(Space.l), "You can leave this screen. The work continues.") }
                 SecondaryButton("Cancel", { vm.cancel(j.id) }, icon = Ic.Close)
             }
             JobStatus.FAILED -> {

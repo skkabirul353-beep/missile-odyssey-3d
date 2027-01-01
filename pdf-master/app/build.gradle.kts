@@ -70,6 +70,8 @@ android {
 
     // The same real documents that test the engine also test the app.
     sourceSets["androidTest"].assets.directories += "../core/engine/src/androidTest/assets"
+    // The device tests also run on the development machine, as a quick check before the slow run on a device.
+    sourceSets["test"].kotlin.directories += "src/androidTest/kotlin"
 
     buildFeatures {
         compose = true
@@ -96,6 +98,8 @@ android {
         isIncludeAndroidResources = true
         all { t ->
             t.maxHeapSize = "3g"
+            t.systemProperty("robolectric.graphicsMode", "NATIVE")
+            t.systemProperty("robolectric.logging", "stdout")
             t.systemProperty("screens", layout.buildDirectory.dir("screens").get().asFile.path)
             t.systemProperty("documents", rootProject.file("core/engine/src/androidTest/assets").path)
             for (k in listOf("only", "set")) providers.gradleProperty(k).orNull?.let { v -> t.systemProperty(k, v) }
@@ -146,6 +150,8 @@ dependencies {
     testImplementation(libs.pdfium)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.test)
+    testImplementation(libs.espresso.intents)
+    testImplementation(libs.androidx.test.runner)
     testImplementation(libs.androidx.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
