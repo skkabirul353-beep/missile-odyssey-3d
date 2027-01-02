@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
@@ -29,6 +30,7 @@ import com.pdfmaster.core.engine.PdfRenderSession
 import com.pdfmaster.docs.data.DocumentEntity
 import com.pdfmaster.docs.data.JobStatus
 import com.pdfmaster.docs.ui.Tool
+import com.pdfmaster.docs.ui.viewer.Viewport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -180,36 +182,51 @@ class FeatureTest : AppTestBase() {
     private var lastPen = ""
     private fun drag(x1: Float, y1: Float, x2: Float, y2: Float) = editor().performTouchInput { swipe(Offset(width * x1, height * y1), Offset(width * x2, height * y2), 400) }
 
+    /** The editor gets smaller when a tool has settings, which moves the page. This follows it, so that touches are given in parts of the page. */
+    private lateinit var paper: Viewport
+    private fun openPaper(f: File) {
+        ui.waitUntilAtLeastOneExists(hasTestTag("editor"), 90_000)
+        paper = Viewport(listOf(PdfRenderSession.open(app, f).use { it.pageSizes[0] }), true)
+        spot(0f, 0f)
+    }
+    private fun spot(x: Float, y: Float): Offset {
+        ui.waitForIdle()
+        paper.resize(editor().fetchSemanticsNode().size, ui.density, 0f, with(ui.density) { 64.dp.toPx() })
+        return paper.rect(0).let { Offset(it.left + it.width * x, it.top + it.height * y) }
+    }
+    private fun draw(x1: Float, y1: Float, x2: Float, y2: Float) { val a = spot(x1, y1); val b = spot(x2, y2); editor().performTouchInput { swipe(a, b, 400) } }
+    private fun touch(x: Float, y: Float) { val a = spot(x, y); editor().performTouchInput { click(a) } }
+
     @Test fun everyAnnotationToolWorksAndCanBeChangedLater() {
         assumeFalse("Needs a device", onHost)
         intending(hasAction(MediaStore.ACTION_PICK_IMAGES)).respondWith(picked(link("photo.jpg")))
         val doc = seed("scan.pdf")
         launch()
         openTool(Tool.ANNOTATE, doc)
-        ui.waitUntilAtLeastOneExists(hasTestTag("editor"), 90_000)
+        openPaper(File(parts.storage.share, "test/scan.pdf"))
         pen("Highlight"); tap("OK") // this is a scan, which is said once
-        drag(.2f, .25f, .6f, .28f)
-        pen("Underline"); drag(.2f, .32f, .6f, .33f)
-        pen("Strike"); drag(.2f, .36f, .6f, .37f)
-        pen("Rectangle"); drag(.2f, .42f, .35f, .48f)
-        pen("Circle"); drag(.4f, .42f, .55f, .48f)
-        pen("Arrow"); drag(.6f, .42f, .75f, .48f)
-        pen("Line"); drag(.2f, .52f, .5f, .54f)
-        pen("Pen"); drag(.55f, .52f, .75f, .54f)
-        pen("Note"); editor().performTouchInput { click(Offset(width * .3f, height * .6f)) }
+        draw(.2f, .25f, .6f, .28f)
+        pen("Underline"); draw(.2f, .32f, .6f, .33f)
+        pen("Strike"); draw(.2f, .36f, .6f, .37f)
+        pen("Rectangle"); draw(.2f, .42f, .35f, .48f)
+        pen("Circle"); draw(.4f, .42f, .55f, .48f)
+        pen("Arrow"); draw(.6f, .42f, .75f, .48f)
+        pen("Line"); draw(.2f, .52f, .5f, .54f)
+        pen("Pen"); draw(.55f, .52f, .75f, .54f)
+        pen("Note"); touch(.3f, .6f)
         field("Note", "Check this"); tap("Add")
         tap("Done")
-        pen("Text"); editor().performTouchInput { click(Offset(width * .5f, height * .6f)) }
+        pen("Text"); touch(.5f, .6f)
         field("Text", "Added words"); tap("Add")
         tap("Bold")
         tap("Done")
         fun count(n: Int) = ui.waitUntilAtLeastOneExists(hasContentDescription("Page 1, $n annotations"), 30_000)
         count(10)
-        pen("Pen"); drag(.2f, .7f, .4f, .7f)
+        pen("Pen"); draw(.2f, .7f, .4f, .7f)
         count(11)
         icon("Undo"); count(10)
         icon("Redo"); count(11)
-        pen("Eraser"); drag(.3f, .66f, .3f, .74f)
+        pen("Eraser"); draw(.3f, .66f, .3f, .74f)
         count(10)
         pen("Picture")
         count(11)
@@ -223,6 +240,14 @@ class FeatureTest : AppTestBase() {
         assertEquals(setOf(MarkupKind.HIGHLIGHT, MarkupKind.UNDERLINE, MarkupKind.STRIKE), m.filterIsInstance<MarkupElement>().map { it.kind }.toSet())
         assertEquals(ShapeKind.entries.toSet(), m.filterIsInstance<ShapeElement>().map { it.kind }.toSet())
         assertEquals(1, m.filterIsInstance<InkElement>().size)
+        // What was drawn is exactly where the finger was.
+        m.filterIsInstance<ShapeElement>().single { it.kind == ShapeKind.RECTANGLE }.let {
+            val s = paper.sizes[0]
+            assertEquals(.2f * s.width, it.start.x, 3f)
+            assertEquals(.42f * s.height, it.start.y, 3f)
+            assertEquals(.35f * s.width, it.end.x, 3f)
+            assertEquals(.48f * s.height, it.end.y, 3f)
+        }
         assertEquals("Check this", m.filterIsInstance<NoteElement>().single().text)
         m.filterIsInstance<TextElement>().single().let { assertEquals("Added words", it.text); assertTrue(it.bold) }
         assertTrue("pictures are a fixed part of the page", m.none { it is ImageElement })
@@ -232,16 +257,16 @@ class FeatureTest : AppTestBase() {
         val old = ids()
         val again = created().single()
         openTool(Tool.ANNOTATE, again)
-        ui.waitUntilAtLeastOneExists(hasTestTag("editor"), 90_000)
+        openPaper(File(again.path!!))
         count(10)
         lastPen = ""
         tap("Eraser"); lastPen = "Eraser"
-        drag(.35f, .5f, .35f, .56f)
+        draw(.35f, .5f, .35f, .56f)
         count(9)
         tap("Move"); lastPen = "Move"
-        editor().performTouchInput { click(Offset(width * .2f, height * .45f)) }
+        touch(.2f, .45f)
         ui.waitUntilAtLeastOneExists(hasText("Duplicate"), 30_000)
-        drag(.275f, .45f, .275f, .8f)
+        draw(.275f, .45f, .275f, .8f)
         export(); tap("Save")
         val g = fresh(old).single()
         val n = marks(g).getValue(0)
