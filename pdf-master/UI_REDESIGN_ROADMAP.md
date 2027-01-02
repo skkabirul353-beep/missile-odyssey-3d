@@ -1,5 +1,17 @@
 # Redesign roadmap
 
+## Color themes and lighter glass, 2 January 2027
+
+| Phase | Content | State |
+|---|---|---|
+| 1 Audit and plan | [THEME_ARCHITECTURE.md](THEME_ARCHITECTURE.md), “Starting point” | Done |
+| 2 Theme model | Themes, storage, derived tokens, contrast test | Done |
+| 3 Glass | Clearer material, tinted and highlight glass, gradients | Done |
+| 4 Theme Studio | Preview, Apply, custom theme | Done |
+| 5 Everywhere | Navigation, dialogs, sheets, editors, settings | Done |
+| 6 Sizes | Small phone, large text, tablet, landscape | Done |
+| 7 Tests, corrections, build | [UI_TEST_REPORT.md](UI_TEST_REPORT.md) | @PHASE7@ |
+
 ## Glass design, 2 January 2027
 
 | Phase | Content | State |

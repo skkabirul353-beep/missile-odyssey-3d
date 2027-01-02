@@ -36,8 +36,8 @@ Lowest values of the built-in themes; Custom with its defaults:
 | Sunset dark | 7.0 | 4.6 | 4.6 | 4.5 | 8.3 | 5.7 | 4.3 | 7.7 | 6.0 | 3.4 |
 | Sunset light | 9.8 | 5.0 | 5.0 | 5.4 | 12.1 | 7.7 | 3.7 | 4.8 | 4.9 | 3.4 |
 
-**Exception:** the chosen entry of the navigation is small text that can fall to 3.6 : 1 when only black or only white content lies
-below the blurred bar. On the normal background it is above 4.5 : 1. The entry is also marked by its capsule and a filled icon.
+**Exception:** the chosen entry of the navigation is small text that can fall to 3.6 : 1 (custom: 3.1 : 1) when only black or only white content
+lies below the blurred bar. On the background itself it is at least 5.9 : 1. The entry is also marked by its capsule and a filled icon.
 
 ## Other checks
 

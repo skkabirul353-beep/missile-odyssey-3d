@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Color themes and lighter glass (2 January 2027)
+
+* Nine color themes, each light and dark: Classic Blue, Aurora Violet, Ocean Blue, Sunset Rose, Emerald Dream, Arctic Ice,
+  Cosmic Indigo, Graphite Luxe and Custom.
+* Theme Studio in the settings: live preview, Apply, and own colors, gradient and glass transparency.
+* Light and dark are chosen separately from the color theme.
+* Glass is clearer and lighter, with finer edges and softer shadows, over richer gradients.
+* Chosen options are tinted glass instead of solid blue.
+* Dialogs and sheets blur the page behind them where the phone offers it.
+* A new theme fades in. The app no longer starts in a wrong theme for a moment.
+* New tests: contrast of every theme and of 150 custom mixes, Theme Studio, main screens in all 18 looks.
+
 ### Glass design (2 January 2027)
 
 * New look: translucent surfaces with lit edges over a soft backdrop, in light and dark.
