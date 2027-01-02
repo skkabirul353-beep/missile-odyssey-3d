@@ -46,10 +46,13 @@ class ScreensTest {
 
     @After fun stop() { scenario?.close() }
 
-    @Test fun smallPhone() = check("w320dp-h568dp-xhdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "RESULT/SPLIT"))
-    @Test fun phoneWithLargeText() = check("w411dp-h891dp-xhdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "MERGE", "SPLIT", "COMPRESS", "NUP", "ANNOTATE", "ORGANIZE", "WATERMARK", "IMAGES"), 1.5f)
-    @Test fun tablet() = check("w1280dp-h800dp-mdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "RESULT/SPLIT"))
-    @Test fun foldableInTheDark() = check("w673dp-h841dp-night-mdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "VIEWER", "RESULT/NUP", "NUP", "ANNOTATE", "ORGANIZE", "CROP", "SPLIT"))
+    @Test fun smallPhone() = check("w320dp-h568dp-xhdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "STUDIO/Custom", "VIEWER", "RESULT/NUP", "RESULT/SPLIT"))
+    @Test fun phoneWithLargeText() = check("w411dp-h891dp-xhdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "STUDIO/Custom", "VIEWER", "RESULT/NUP", "MERGE", "SPLIT", "COMPRESS", "NUP", "ANNOTATE", "ORGANIZE", "WATERMARK", "IMAGES"), 1.5f)
+    @Test fun tablet() = check("w1280dp-h800dp-mdpi", Tool.entries.map { it.name } + listOf("HOME", "TOOLS", "FILES", "SETTINGS", "STUDIO/Custom", "VIEWER", "RESULT/NUP", "RESULT/SPLIT"))
+    @Test fun foldableInTheDark() = check("w673dp-h841dp-night-mdpi", listOf("HOME", "TOOLS", "FILES", "SETTINGS", "STUDIO/Custom", "VIEWER", "RESULT/NUP", "NUP", "ANNOTATE", "ORGANIZE", "CROP", "SPLIT"))
+
+    /** The running app changes to every theme, in light and dark, and its main screens keep working. */
+    @Test fun everyTheme() = check("w411dp-h891dp-xhdpi", ColorTheme.entries.flatMap { t -> listOf("LIGHT", "DARK").flatMap { m -> listOf("LOOK/${t.name}-$m", "HOME", "VIEWER", "ANNOTATE", "COMPRESS", "FILES", "SETTINGS") } })
 
     /** Pictures for looking at the design. */
     @Test fun pictures() {

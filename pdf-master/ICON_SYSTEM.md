@@ -27,14 +27,8 @@ selected one gets a round or soft-cornered mark.
 
 ## Colours
 
-| Family | Tile, from top to bottom |
-|---|---|
-| Create & Convert | `#3F83F8` → `#1746C2` |
-| Edit & Organize | `#E8711A` → `#B8430A` |
-| PDF Management | `#0E97A4` → `#09606D` |
-| Security & Protection | `#1D9A57` → `#0C6437` |
-| Document Enhancement | `#8A63F0` → `#5529C4` |
-| Advanced | `#DF4A8F` → `#A01D60` |
+Each of the six families has its own colour in every theme. “Create & Convert” takes the accent of the theme; a family that would look
+the same moves on. Graphite Luxe uses calmer colours. Values: [THEME_PALETTE_SPECIFICATION.md](THEME_PALETTE_SPECIFICATION.md).
 
 ## Names
 

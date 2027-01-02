@@ -4,8 +4,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import com.pdfmaster.docs.data.ColorTheme
 import com.pdfmaster.docs.data.CustomColors
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,6 +41,8 @@ class GlassContrastTest {
             }
             for (ground in glass) for (k in listOf(0.8f, 1f, 1.25f)) check("$name chosen", c.onPrimaryContainer, x.chosen.copy(alpha = x.chosen.alpha * k).compositeOver(ground), 4.5f)
         }
+        // The navigation where no content lies below it.
+        for (b in backdrops.take(backdrops.size / 2)) for (f in listOf(g.blurred.top, g.blurred.bottom)) check("$name navigation, chosen, plain", c.onPrimaryContainer, x.chosen.compositeOver(f.compositeOver(b)), 4.5f)
         // Dense glass over the brightest and the darkest page.
         for (page in listOf(Color.White, Color.Black)) for (f in listOf(g.float.sheen, g.float.top, g.float.bottom)) {
             check("$name float", c.onSurface, f.compositeOver(page), 7f)
@@ -84,6 +88,47 @@ class GlassContrastTest {
             for (dark in listOf(false, true)) measure("custom ${if (dark) "dark" else "light"}", themeColors(ColorTheme.CUSTOM, dark, u))
         }
         finish()
+    }
+
+    /** Prints the finished tokens as the tables of THEME_PALETTE_SPECIFICATION.md. */
+    @Test fun tokensForTheDocumentation() {
+        fun h(c: Color) = "#%06X".format(c.toArgb() and 0xFFFFFF) + if (c.alpha < 0.995f) " %d%%".format((c.alpha * 100).roundToInt()) else ""
+        for (t in ColorTheme.entries) {
+            val sides = listOf(false, true).map { themeColors(t, it) }
+            val rows = linkedMapOf<String, (ThemeColors) -> List<Color>>(
+                "Background, top to bottom" to { it.extra.glass.run { listOf(base, middle, baseEnd) } },
+                "Gradient lights" to { it.extra.glass.glows.map { g -> g.color } },
+                "Primary accent" to { listOf(it.scheme.primary) },
+                "Secondary accent" to { listOf(it.scheme.secondary) },
+                "Text, second text" to { listOf(it.scheme.onSurface, it.scheme.onSurfaceVariant) },
+                "Solid surface" to { listOf(it.scheme.surface, it.scheme.surfaceContainerLow) },
+                "Card glass: sheen, body, end" to { it.extra.glass.card.run { listOf(sheen, top, bottom) } },
+                "Floating glass" to { it.extra.glass.float.run { listOf(sheen, top, bottom) } },
+                "Blurred glass" to { it.extra.glass.blurred.run { listOf(sheen, top, bottom) } },
+                "Sheet" to { listOf(it.extra.glass.sheet) },
+                "Border: lit, middle, shade" to { it.extra.glass.card.run { listOf(lit, mid, shade) } },
+                "Shadow" to { listOf(it.extra.glass.card.shadow, it.extra.glass.float.shadow) },
+                "Chosen: fill, text" to { listOf(it.extra.chosen, it.scheme.onPrimaryContainer) },
+                "Main button, its text" to { listOf(it.extra.actionStart, it.extra.actionEnd, it.scheme.onPrimary) },
+                "Hero card" to { listOf(it.extra.heroStart, it.extra.heroEnd) },
+                "Create, edit, manage" to { it.extra.run { listOf(create, edit, manage) }.map { a -> a.light } },
+                "Security, enhance, advanced" to { it.extra.run { listOf(secure, enhance, advanced) }.map { a -> a.light } },
+            )
+            println("DOC ### ${t.title}\nDOC \nDOC | Token | Light | Dark |\nDOC |---|---|---|")
+            for ((name, get) in rows) println("DOC | $name | ${sides.joinToString(" | ") { s -> get(s).joinToString(" · ", transform = ::h) }} |")
+            println("DOC ")
+        }
+    }
+
+    /** A slider of the custom theme asks for new colors in every frame. */
+    @Test fun colorsAreReadyInTime() {
+        fun run(n: Int) { repeat(n) { themeColors(ColorTheme.CUSTOM, it % 2 == 0, CustomColors(clear = it / n.toFloat())) } }
+        run(200)
+        val start = System.nanoTime()
+        run(200)
+        val each = (System.nanoTime() - start) / 200 / 1e6
+        println("DERIVE %.3f ms".format(each))
+        assertTrue("$each ms", each < 8)
     }
 
     @Test fun tonesAreExact() {

@@ -173,15 +173,16 @@ private fun derive(s: Seed, dark: Boolean): ThemeColors {
     // The lights become calmer until text is clear even in the middle of them.
     val best = n.strength(0.01f).tone(if (dark) 97f else 6f)
     var glass = glassOf(s, dark)
-    while (glass.plain(canvas).any { contrast(best, it) < 7.1f } || glass.grounds(canvas).any { contrast(best, it) < 5.2f }) glass = glass.copy(glows = glass.glows.map { it.copy(color = it.color.copy(alpha = it.color.alpha * 0.95f)) })
-    val grounds = glass.grounds(canvas)
-    val text = n.strength(if (dark) 0.012f else 0.03f).readable(if (dark) 94f else 10f, glass.plain(canvas), 7f, darker)
+    while (Grounds(glass.plain(canvas)).contrast(best) < 7.1f || Grounds(glass.grounds(canvas)).contrast(best) < 5.2f) glass = glass.copy(glows = glass.glows.map { it.copy(color = it.color.copy(alpha = it.color.alpha * 0.95f)) })
+    val grounds = Grounds(glass.grounds(canvas))
+    val plain = glass.plain(canvas)
+    val text = n.strength(if (dark) 0.012f else 0.03f).readable(if (dark) 94f else 10f, Grounds(plain), 7f, darker)
     val quiet = n.strength(if (dark) 0.022f else 0.035f).readable(if (dark) 77f else 37f, grounds, 4.5f, darker)
     val primary = p.strength(if (dark) 0.14f else 0.24f).readable(if (dark) 77f else 40f, grounds, 4.5f, darker)
     val secondary = q.strength(if (dark) 0.13f else 0.2f).readable(if (dark) 80f else 40f, grounds, 4.5f, darker)
     // Chosen parts: a breath of the accent over the glass, with text that is readable on it.
     val chosen = if (dark) p.strength(0.17f).tone(62f, 0.28f) else p.tone(55f, 0.17f)
-    val onChosen = p.strength(if (dark) 0.05f else 0.2f).readable(if (dark) 92f else 30f, glass.plain(canvas).map { chosen.copy(alpha = chosen.alpha * 1.25f).on(it) }, 4.5f, darker)
+    val onChosen = p.strength(if (dark) 0.05f else 0.2f).readable(if (dark) 92f else 30f, Grounds(plain.map { chosen.copy(alpha = chosen.alpha * 1.25f).on(it) }), 4.5f, darker)
     val on = if (dark) p.strength(0.1f).tone(14f) else Color.White
     val family = palette(p, dark)
     fun m(t: Float) = n.tone(t)
@@ -207,7 +208,7 @@ private fun derive(s: Seed, dark: Boolean): ThemeColors {
         scheme,
         ExtraColors(
             create = family[0], edit = family[1], manage = family[2], secure = family[3], enhance = family[4], advanced = family[5],
-            canvas = canvas, heroStart = p.tone(if (dark) 42f else 47.5f), heroEnd = p.towards(q.h, 60f).let { if (it.h in 32f..110f && p.h !in 32f..110f) it.copy(h = if (turn(p.h, it.h) > 0) 31f else 111f) else it }.tone(if (dark) 31f else 41f),
+            canvas = canvas, heroStart = p.tone(if (dark) 42f else 47.5f), heroEnd = p.towards(q.h, 60f).let { if (it.h in 24f..110f && p.h !in 24f..110f) it.copy(h = if (turn(p.h, it.h) > 0) 24f else 111f, c = minOf(it.c, 0.17f)) else it }.tone(if (dark) 31f else 41f),
             star = if (dark) Color(0xFFFFC24D) else Color(0xFFB86E00),
             success = if (dark) Color(0xFF5FD9A0) else Color(0xFF056B40), successContainer = if (dark) Color(0xFF12402C) else Color(0xFFDDF6E8),
             warning = if (dark) Color(0xFFFFC978) else Color(0xFF8A4A08), warningContainer = if (dark) Color(0xFF4A3410) else Color(0xFFFEF0C7), onWarningContainer = if (dark) Color(0xFFFFDFA3) else Color(0xFF6B3A05),

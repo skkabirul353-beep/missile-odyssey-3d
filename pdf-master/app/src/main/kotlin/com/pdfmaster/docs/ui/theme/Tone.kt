@@ -68,14 +68,23 @@ internal fun Hue.towards(to: Float, by: Float) = turn(h, to).let { d -> copy(h =
 /** Moves a hue away until it can't be mistaken for another one. */
 internal fun Hue.apart(from: Float, least: Float = 26f) = turn(from, h).let { d -> if (kotlin.math.abs(d) >= least) this else copy(h = (from + (if (d < 0) -least else least) + 360f) % 360f) }
 
-internal fun contrast(a: Color, b: Color): Float { val x = a.luminance(); val y = b.luminance(); return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f) }
+
+/** The darkest and the lightest of some grounds. Contrast depends on nothing else. */
+internal class Grounds(colors: List<Color>) {
+    private val dark = colors.minOf { it.luminance() }
+    private val light = colors.maxOf { it.luminance() }
+    fun contrast(c: Color): Float {
+        val y = c.luminance() + 0.05f
+        return minOf(maxOf(y, dark + 0.05f) / minOf(y, dark + 0.05f), maxOf(y, light + 0.05f) / minOf(y, light + 0.05f))
+    }
+}
 
 /** The color of this hue that is closest to [start] and still reaches the contrast [least] on all [grounds]. */
-internal fun Hue.readable(start: Float, grounds: List<Color>, least: Float, darker: Boolean): Color {
+internal fun Hue.readable(start: Float, grounds: Grounds, least: Float, darker: Boolean): Color {
     var t = start
     while (true) {
         val c = tone(t)
-        if (t <= 0f || t >= 100f || grounds.all { contrast(c, it) >= least }) return c
+        if (t <= 0f || t >= 100f || grounds.contrast(c) >= least) return c
         t += if (darker) -1f else 1f
     }
 }

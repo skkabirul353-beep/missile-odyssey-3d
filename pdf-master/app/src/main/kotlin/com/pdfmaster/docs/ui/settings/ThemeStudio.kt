@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -86,9 +87,11 @@ import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.ui.theme.glass
 import com.pdfmaster.docs.ui.theme.hue
 import com.pdfmaster.docs.ui.theme.isDark
+import com.pdfmaster.docs.ui.theme.themeColors
 import com.pdfmaster.docs.ui.theme.tone
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -99,6 +102,11 @@ class ThemeStudioViewModel @Inject constructor(private val saved: SavedStateHand
     val current = settings.look.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var draft by mutableStateOf(saved.get<String>("draft")?.let { runCatching { AppJson.decodeFromString(Look.serializer(), it) }.getOrNull() })
         private set
+
+    init {
+        // The cards show every theme at once; their colors are prepared aside from the screen.
+        viewModelScope.launch(Dispatchers.Default) { for (t in ColorTheme.entries) for (dark in listOf(false, true)) themeColors(t, dark) }
+    }
 
     fun preview(look: Look) {
         draft = look
@@ -128,8 +136,9 @@ fun ThemeStudioScreen(vm: ThemeStudioViewModel = hiltViewModel()) {
     }) { p ->
         if (look == null) return@AppScaffold
         BoxWithConstraints(Modifier.fillMaxSize().padding(p)) {
+            val large = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val roomy = maxHeight >= 520.dp
-            val options: @Composable () -> Unit = { Options(look, maxWidth >= 360.dp, vm::preview) }
+            val options: @Composable () -> Unit = { Options(look, maxWidth / large >= 340.dp, vm::preview) }
             if (maxWidth >= 700.dp || maxWidth > maxHeight * 1.2f) Row(Modifier.padding(horizontal = Space.l), Arrangement.spacedBy(Space.l)) {
                 Box(Modifier.weight(0.85f).fillMaxHeight().padding(bottom = Space.l), Alignment.TopCenter) { ThemePreview(look, Modifier.fillMaxWidth().heightIn(max = 460.dp).fillMaxHeight()) }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Space.l)) { options() }
@@ -212,7 +221,7 @@ private fun ThemePreview(look: Look, modifier: Modifier) {
             val t = MaterialTheme.typography
             BoxWithConstraints(Modifier.fillMaxSize().clip(GlassShape.panel).backdrop(whole = true).border(1.dp, edge, GlassShape.panel).padding(Space.m)) {
               val tall = maxHeight > 340.dp
-              val narrow = maxWidth < 300.dp
+              val narrow = maxWidth / LocalDensity.current.fontScale < 300.dp
               Column(Modifier.fillMaxSize(), Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

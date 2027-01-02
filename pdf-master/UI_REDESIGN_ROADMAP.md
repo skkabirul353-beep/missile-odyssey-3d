@@ -19,7 +19,7 @@ Next: use on real phones (frame rate, blur, colours on a real display), then Tal
 
 ## First redesign, 1 January 2027
 
-After each phase the app is built, the affected screens are tested, and [SCREEN_IMPLEMENTATION_STATUS.md](SCREEN_IMPLEMENTATION_STATUS.md) and [UI_TEST_REPORT.md](UI_TEST_REPORT.md) are brought up to date.
+After each phase the app is built, the affected screens are tested, and [UI_IMPLEMENTATION_STATUS.md](UI_IMPLEMENTATION_STATUS.md) and [UI_TEST_REPORT.md](UI_TEST_REPORT.md) are brought up to date.
 
 | Phase | Content |
 |---|---|
