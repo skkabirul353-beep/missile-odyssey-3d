@@ -388,13 +388,13 @@ class FeatureTest : AppTestBase() {
         tap("Files")
         ui.waitUntilAtLeastOneExists(hasTestTag("tab_x") or hasText("All files"), 60_000)
         tap("All files")
-        // Moving rows stand still on a development machine, so only the order of the list counts there.
+        // As it is seen: line by line. Names of different length move the buttons of one line by a pixel.
         fun order(): List<String> = ui.onAllNodes(hasContentDescription("Actions for", substring = true)).fetchSemanticsNodes()
-            .let { l -> if (onHost) l else l.sortedBy { it.boundsInRoot.top * 10_000 + it.boundsInRoot.left } }
+            .map { it to it.boundsInRoot }.sortedWith { (_, x), (_, y) -> if (kotlin.math.abs(x.top - y.top) > 20) x.top.compareTo(y.top) else x.left.compareTo(y.left) }.map { it.first }
             .map { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single().removePrefix("Actions for ") }
         fun sort(by: String, expected: List<DocumentEntity>) {
             icon("Sort"); tap(by)
-            ui.waitUntil("$by: ${order()}", 30_000) { order() == expected.map { it.name } }
+            ui.waitUntil(by, 30_000) { order() == expected.map { it.name } }
         }
         ui.waitUntil("all files", 30_000) { order().size == 3 }
         sort("Name", listOf(c, b, a))
@@ -413,7 +413,7 @@ class FeatureTest : AppTestBase() {
             ui.waitUntil("other view", 30_000) { order().size == 3 }
         }
         icon("Actions for ${b.name}"); line("Add to favorites")
-        ui.waitUntil("the star", 30_000) { runBlocking { parts.documents.get(b.id) }!!.favourite }
+        ui.waitUntil("the star", 30_000) { ui.waitForIdle(); runBlocking { parts.documents.get(b.id) }!!.favourite }
         tap("Favorites")
         ui.waitUntil("only the favorite: ${order()}", 30_000) { order() == listOf(b.name) }
         tap("Created"); wait("Nothing created yet")
