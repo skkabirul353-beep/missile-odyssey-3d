@@ -94,6 +94,7 @@ import com.pdfmaster.docs.ui.theme.extra
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.compose.ui.platform.LocalConfiguration
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -130,20 +131,21 @@ class SettingsViewModel @Inject constructor(
         if (busy) return
         busy = true
         viewModelScope.launch {
-            val tmp = storage.tempFile("traineddata")
+            var tmp: File? = null
             try {
+                val file = withContext(Dispatchers.IO) { storage.tempFile("traineddata") }.also { tmp = it }
                 val name = withContext(Dispatchers.IO) {
                     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }.orEmpty()
                 }
-                documents.copy(uri, tmp)
-                withContext(Dispatchers.IO) { languages.add(name, tmp) }
+                documents.copy(uri, file)
+                withContext(Dispatchers.IO) { languages.add(name, file) }
                 installed = withContext(Dispatchers.IO) { languages.installed() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 message = Errors.describe(e)
             } finally {
-                tmp.delete()
+                tmp?.delete()
                 busy = false
             }
         }

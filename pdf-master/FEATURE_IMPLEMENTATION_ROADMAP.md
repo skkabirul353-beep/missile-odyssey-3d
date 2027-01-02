@@ -91,7 +91,8 @@ Size: S small, M medium, L large. Every phase ends with a build, all tests, upda
 | **8 Quality and release** | Speed, memory, TalkBack, other Android versions, ads, privacy texts, signed AAB | L |
 
 OCR language packs belong to Phase 1 by the request, but packs through Google Play only work once the app is uploaded there. They move to
-Phase 8. Importing a language file already works until then.
+Phase 8. Until then a language file can be imported. This plan first said that it already worked, which was wrong: the button failed
+every time. It was corrected in Phase 1.
 
 ### Real phone
 

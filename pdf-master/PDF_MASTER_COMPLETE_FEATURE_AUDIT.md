@@ -5,8 +5,13 @@ Date: 2 January 2027. Audited state: commit `0b0dd91`, version 1.0.0 (version co
 This is an inventory only. No app code, screen, test or setting was changed for it. Every statement comes from the source code or from
 a run listed in [section 13](#13-testing-and-build-status), not from the older documents of this project.
 
-**This page is a snapshot from before Phase 1.** Known bugs 1 to 5 and 7 have been corrected since. One finding was wrong: section 5 says
-that no button is without effect, but “Edit details” in Document Properties did nothing. A test in Phase 1 found it, and it works now.
+**This page is a snapshot from before Phase 1.** Known bugs 1 to 5 and 7 have been corrected since. Two findings were wrong,
+and tests in Phase 1 showed it:
+
+* Section 5 says that no button is without effect, but “Edit details” in Document Properties did nothing.
+* “More languages from a file” has status 2, expected to work. In fact it failed every time, because of a wrong name for a temporary file.
+
+Both are corrected.
 The current state is in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 
 ## How to read the statuses

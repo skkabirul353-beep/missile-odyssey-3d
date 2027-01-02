@@ -14,6 +14,7 @@
 * Search finds words across a line break and marks the right place on pages with empty characters.
 * Results carry the name of the tool that was used, such as “Rotate Pages” instead of “Organize Pages”.
 * Fixed: “Edit details” in Document Properties did nothing.
+* Fixed: adding a text recognition language from a file failed every time and could close the app.
 * Bouncy Castle, the encryption library, updated from 1.72 to 1.87.
 * Privacy policy: notifications, foreground service and protected projects added.
 * New tests for the functions that only had code until now.

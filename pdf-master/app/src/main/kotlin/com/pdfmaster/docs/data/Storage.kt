@@ -31,7 +31,7 @@ class Storage @Inject constructor(@ApplicationContext context: Context) {
 
     fun job(id: String) = File(jobs, id)
     fun project(id: String) = File(projects, id)
-    fun tempFile(ext: String): File = File.createTempFile("t", ".$ext", temp.apply { mkdirs() })
+    fun tempFile(ext: String): File = File.createTempFile("temp", ".$ext", temp.apply { mkdirs() })
     fun tempDir(): File = File(temp, java.util.UUID.randomUUID().toString()).apply { mkdirs() }
 
     /** Removes working data that no queued job still needs. */
