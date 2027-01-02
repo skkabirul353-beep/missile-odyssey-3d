@@ -11,7 +11,7 @@ and tests in Phase 1 showed it:
 * Section 5 says that no button is without effect, but “Edit details” in Document Properties did nothing.
 * “More languages from a file” has status 2, expected to work. In fact it failed every time, because of a wrong name for a temporary file.
 
-Both are corrected.
+Both are corrected. Phase 2 then added links in the viewer, printing and filling in forms, which this page still lists as missing.
 The current state is in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 
 ## How to read the statuses
