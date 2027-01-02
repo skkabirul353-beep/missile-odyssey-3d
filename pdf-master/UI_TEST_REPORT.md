@@ -18,18 +18,20 @@ services.
 | Contrast and colour tests, `GlassContrastTest` | 5 of 5 passed |
 | Screens in four sizes, `ScreensTest` | 5 passed, 1 skipped, which only makes pictures |
 | All app tests on the development machine | 80 tests: 50 passed, 30 skipped because they need a device |
-| Android lint | @LINT@ |
+| Android lint | 0 errors, 29 warnings, 7 hints |
 | Debug APK, release APK, release bundle | Built. The release files are unsigned and were not started on a device |
 
 `FeatureTest` ran once completely, and 23 of 26 tests passed. Of the other three:
 
 | Test | Cause | Afterwards |
 |---|---|---|
-| addsALanguageFile | **Error in the app**: the temporary file had a name that Android refuses. Adding a language never worked. Then the test looked for “French”, while the app writes “French (fra)” | App and test corrected, passed |
+| addsALanguageFile | **Error in the app**: the temporary file had a name that Android refuses. Adding a language never worked. Then the test looked for “French”, while the app writes “French (fra)”, and it stumbled over a file left from a canceled run. That also showed that a language could be removed while it was being added; the button now waits | App and test corrected, passed |
 | everyAnnotationToolWorksAndCanBeChangedLater | Error in the test: the page moves when the bar for a tool appears, so the eraser touched an empty place | Test corrected, passed |
 | sortsFiltersAndFindsFiles | Error in the test: two files in one line were read in the wrong order | Test corrected, passed |
 
-The 23 tests were not repeated after these corrections, apart from showsAndClearsProperties and signsAndKeepsTheSignature.
+The 23 tests were not repeated on the emulator after these corrections, apart from showsAndClearsProperties and
+signsAndKeepsTheSignature. The last change, the button that waits, came after the runs on the development machine; only addsALanguageFile,
+lint and the builds were repeated after it.
 
 An earlier run of `scansWithTheCamera` failed because the camera of the emulator delivered no picture. The app said so correctly. The test
 now presses the shutter again after this message, up to five times.
