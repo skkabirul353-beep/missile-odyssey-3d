@@ -1,7 +1,6 @@
 package com.pdfmaster.core.engine
 
 import android.content.Context
-import android.graphics.Color
 import com.pdfmaster.core.domain.Anchor
 import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.HAlign
@@ -20,19 +19,17 @@ import com.pdfmaster.core.domain.StampText
 import com.pdfmaster.core.domain.TextElement
 import com.pdfmaster.core.domain.WatermarkSettings
 import com.tom_roush.harmony.awt.geom.AffineTransform
-import com.tom_roush.pdfbox.cos.COSArray
-import com.tom_roush.pdfbox.cos.COSFloat
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import java.io.File
-import java.util.Calendar
 import kotlin.math.min
 
 /** Turns stamp settings into overlay elements. Shared by the live preview and the export. */
@@ -119,17 +116,29 @@ internal class Stamper(private val context: Context, private val files: PdfFiles
     fun annotate(spec: JobSpec.Annotate, target: File, ctx: JobContext): Int =
         files.openForEditing(File(spec.source.path), ctx.tempDir).use { doc ->
             val pages = doc.pages.toList()
-            val work = spec.overlays.filter { it.key in pages.indices && it.value.isNotEmpty() }.toSortedMap().toList()
+            val work = pages.indices.mapNotNull { p ->
+                val known = if (spec.lifted) Annotations.read(pages[p], p) else emptyList()
+                val elements = spec.overlays[p].orEmpty()
+                if (known.isEmpty() && elements.isEmpty()) null else PageWork(pages[p], known, elements, spec.editable)
+            }
             OverlayForms(context, files, doc, ctx.tempDir).use { overlays ->
-                val forms = overlays.create(
-                    work.map { (p, e) -> pages[p].box.displayed to e.filterNot { it is NoteElement } }, ctx.checkCancelled,
-                )
+                // First one drawing per page, then one for every annotation.
+                val single = work.flatMap { w -> w.annotations.filter { it !is NoteElement }.map { w.page.box.displayed to listOf(it) } }
+                val forms = overlays.create(work.map { it.page.box.displayed to it.drawn } + single, ctx.checkCancelled)
+                val own = forms.drop(work.size).iterator()
                 val noteLooks = HashMap<Pair<Int, Int>, PDAppearanceStream>()
-                work.forEachIndexed { i, (p, elements) ->
+                work.forEachIndexed { i, w ->
                     ctx.checkCancelled()
                     PdfFiles.guard {
-                        forms[i]?.let { place(doc, pages[p], it, false) }
-                        elements.filterIsInstance<NoteElement>().forEach { addNote(doc, pages[p], it, noteLooks) }
+                        if (w.flat.isNotEmpty()) Flattener(doc).flatten(w.page) { a -> w.flat.any { it === a.cosObject } }
+                        forms[i]?.let { place(doc, w.page, it, false) }
+                        if (w.gone.isNotEmpty()) w.page.annotations = Annotations.without(w.page.annotations, w.gone)
+                        for (e in w.annotations) {
+                            val old = w.changed[e.id]
+                            val d = old ?: COSDictionary()
+                            if (e is NoteElement) writeNote(doc, w.page, d, e, noteLooks) else own.next()?.let { Annotations.write(d, w.page, e, it) }
+                            if (old == null) w.page.annotations = w.page.annotations + PDAnnotation.createAnnotation(d)
+                        }
                     }
                     ctx.progress(i + 1, work.size + 1)
                 }
@@ -138,6 +147,41 @@ internal class Stamper(private val context: Context, private val files: PdfFiles
             }
             pages.size
         }
+
+    /** What has to happen on one page. Annotations that were not changed are not touched. */
+    private class PageWork(val page: PDPage, known: List<Annotations.Known>, elements: List<OverlayElement>, editable: Boolean) {
+        /** Drawn into the page. */
+        val drawn = ArrayList<OverlayElement>()
+        /** Written as annotations. */
+        val annotations = ArrayList<OverlayElement>()
+        /** Existing annotations that are rewritten, by element. */
+        val changed = HashMap<String, COSDictionary>()
+        /** Existing annotations that become part of the page as they are. */
+        val flat = ArrayList<COSDictionary>()
+        val gone = ArrayList<COSDictionary>()
+
+        init {
+            val before = known.associateBy { it.element.id }
+            val left = elements.mapTo(HashSet()) { it.id }
+            known.filter { it.element.id !in left }.forEach { gone += it.dict }
+            for (e in elements) {
+                val old = before[e.id]
+                val annotation = e is NoteElement || old?.hasComment == true || editable && !Annotations.isFixed(e)
+                when {
+                    annotation && old?.element == e -> Unit
+                    annotation -> {
+                        annotations += e
+                        old?.let { changed[e.id] = it.dict }
+                    }
+                    old?.element == e -> flat += old.dict
+                    else -> {
+                        drawn += e
+                        old?.let { gone += it.dict }
+                    }
+                }
+            }
+        }
+    }
 
     private fun place(doc: PDDocument, page: PDPage, form: PDFormXObject, behind: Boolean) {
         val mode = if (behind) PDPageContentStream.AppendMode.PREPEND else PDPageContentStream.AppendMode.APPEND
@@ -153,25 +197,19 @@ internal class Stamper(private val context: Context, private val files: PdfFiles
     }
 
     /** A real, standard sticky note with its own icon, so every viewer shows it and its text stays editable. */
-    private fun addNote(doc: PDDocument, page: PDPage, e: NoteElement, looks: HashMap<Pair<Int, Int>, PDAppearanceStream>) {
+    private fun writeNote(doc: PDDocument, page: PDPage, d: COSDictionary, e: NoteElement, looks: HashMap<Pair<Int, Int>, PDAppearanceStream>) {
         val box = page.box
         val m = PageTransform.displayedToUser(box)
         val shown = box.displayed
         val s = NoteElement.SIZE
         val (x1, y1) = m.map(e.x.toDouble(), (shown.height - e.y).toDouble())
         val (x2, y2) = m.map((e.x + s).toDouble(), (shown.height - e.y - s).toDouble())
-        val note = PDAnnotationText()
-        note.rectangle = PDRectangle(min(x1, x2).toFloat(), min(y1, y2).toFloat(), s, s)
-        note.contents = e.text
-        note.name = PDAnnotationText.NAME_NOTE
-        note.isPrinted = true
-        note.isNoZoom = false
-        val rgb = COSArray()
-        for (v in listOf(Color.red(e.color), Color.green(e.color), Color.blue(e.color))) rgb.add(COSFloat(v / 255f))
-        note.cosObject.setItem(COSName.C, rgb)
-        note.cosObject.setString(COSName.T, "PDF Master")
-        note.creationDate = Calendar.getInstance()
-        note.setModifiedDate(Calendar.getInstance())
+        Annotations.common(d, page, e, PDRectangle(min(x1, x2).toFloat(), min(y1, y2).toFloat(), s, s))
+        d.setName(COSName.SUBTYPE, "Text")
+        d.setName(COSName.NAME, PDAnnotationText.NAME_NOTE)
+        d.setString(COSName.CONTENTS, e.text)
+        d.removeItem(COSName.getPDFName("RC"))
+        d.removeItem(COSName.AS)
         val look = looks.getOrPut(e.color to box.rotation) {
             PDAppearanceStream(doc).apply {
                 bBox = PDRectangle(s, s)
@@ -192,8 +230,6 @@ internal class Stamper(private val context: Context, private val files: PdfFiles
                 }
             }
         }
-        note.appearance = PDAppearanceDictionary().apply { setNormalAppearance(look) }
-        note.page = page
-        page.annotations = page.annotations + note
+        d.setItem(COSName.AP, COSDictionary().apply { setItem(COSName.N, look) })
     }
 }

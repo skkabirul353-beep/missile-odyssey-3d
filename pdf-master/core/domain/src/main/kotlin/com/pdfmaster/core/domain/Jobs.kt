@@ -184,6 +184,10 @@ sealed interface JobSpec {
         val source: SourceFile,
         val overlays: Map<Int, List<OverlayElement>>,
         override val outputName: String,
+        /** Saves marks, drawings and text as annotations that can be changed later, instead of drawing them into the page. */
+        val editable: Boolean = false,
+        /** [overlays] includes the editable annotations the document already had. Those missing from it are removed. */
+        val lifted: Boolean = false,
     ) : JobSpec
 
     @Serializable @SerialName("stamp")

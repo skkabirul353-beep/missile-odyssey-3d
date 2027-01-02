@@ -318,7 +318,20 @@ private class ShellNavigator(private val controller: () -> NavHostController, pr
     override fun tool(tool: Tool, docId: String?, projectId: String?, incoming: Boolean) = open(ToolRoute(tool.name, docId, projectId, incoming))
     override fun viewer(docId: String) = open(ViewerRoute(docId))
     override fun job(batchId: String) = open(JobRoute(batchId))
-    override fun open(route: Any) = controller().navigate(route) { launchSingleTop = true }
+    override fun open(route: Any) {
+        val now = controller().currentBackStackEntry
+        // A second tap must not open the same screen twice. Another tool or file is a new screen, though, even if it
+        // belongs to the same destination: reusing the current one would leave it exactly as it is.
+        val same = runCatching {
+            when (route) {
+                is ToolRoute -> now?.toRoute<ToolRoute>() == route
+                is ViewerRoute -> now?.toRoute<ViewerRoute>() == route
+                is JobRoute -> now?.toRoute<JobRoute>() == route
+                else -> true
+            }
+        }.getOrDefault(false)
+        controller().navigate(route) { launchSingleTop = same }
+    }
     override fun share(docIds: List<String>) { vm.share(context(), docIds) }
     override fun openExternally(docId: String) { vm.openExternally(context(), docId) }
     override fun save(docIds: List<String>) { vm.save(docIds) }

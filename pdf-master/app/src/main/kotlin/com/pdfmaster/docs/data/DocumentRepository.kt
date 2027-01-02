@@ -11,6 +11,7 @@ import com.pdfmaster.core.domain.DocumentPermissions
 import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.FileNames
 import com.pdfmaster.core.domain.OutputFile
+import com.pdfmaster.core.domain.OverlayElement
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.PermissionSettings
 import com.pdfmaster.core.domain.Protection
@@ -236,6 +237,17 @@ class DocumentRepository @Inject constructor(
 
     /** The encrypted file behind a decrypted working copy. Null for files that were never encrypted. */
     suspend fun protectedOriginal(working: File): File? = idOf(working)?.let { original(it) }
+
+    /** Existing annotations as editable elements, with a copy of [working] that doesn't show them. Null when there are none. */
+    suspend fun lift(working: File): Pair<File, Map<Int, List<OverlayElement>>>? = withContext(Dispatchers.IO) {
+        val temp = storage.tempDir()
+        val copy = File(storage.unlocked, "lifted-${UUID.randomUUID()}.pdf")
+        try {
+            inspector.lift(working, copy, temp).takeIf { it.isNotEmpty() }?.let { copy to it }
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
 
     private fun idOf(f: File): String? = f.takeIf { it.parentFile == storage.unlocked }?.nameWithoutExtension?.dropLast(2)
     private suspend fun original(id: String): File = dao.get(id)?.let { localFile(it) }

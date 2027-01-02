@@ -456,6 +456,124 @@ class EngineTest {
         assertTrue(String(f.readBytes(), Charsets.ISO_8859_1).contains("Please check"))
     }
 
+    private val marks = listOf(
+        TextElement("t", "Hello Größe", 300f, 60f, 200f, 20f, Color.BLACK, bold = true, rotation = 90f),
+        InkElement("i", listOf(PointPt(50f, 300f), PointPt(100f, 300f), PointPt(150f, 300f)), Color.RED, 6f),
+        ShapeElement("r", ShapeKind.RECTANGLE, PointPt(50f, 330f), PointPt(150f, 360f), Color.BLUE, 6f),
+        ShapeElement("o", ShapeKind.ELLIPSE, PointPt(200f, 330f), PointPt(260f, 390f), Color.BLUE, 2f),
+        ShapeElement("a", ShapeKind.ARROW, PointPt(300f, 330f), PointPt(360f, 390f), Color.BLUE, 2f),
+        ShapeElement("l", ShapeKind.LINE, PointPt(300f, 400f), PointPt(360f, 420f), Color.BLUE, 2f),
+        MarkupElement("h", MarkupKind.HIGHLIGHT, listOf(RectPt(50f, 200f, 150f, 220f), RectPt(50f, 222f, 90f, 240f)), 0x66FFEB00),
+        MarkupElement("u", MarkupKind.UNDERLINE, listOf(RectPt(50f, 250f, 150f, 270f)), Color.RED),
+        NoteElement("n", 400f, 300f, "Please check"),
+    )
+
+    private fun lift(f: File): Pair<File, Map<Int, List<OverlayElement>>> {
+        val copy = File(root, "lifted-${System.nanoTime()}.pdf")
+        return copy to DocumentInspector(context).lift(f, copy, File(root, "lift"))
+    }
+
+    private fun around(a: RectPt, b: RectPt) = listOf(a.left - b.left, a.top - b.top, a.right - b.right, a.bottom - b.bottom).all { abs(it) < 0.6f }
+
+    @Test fun savedAnnotationsCanBeOpenedAgain() {
+        val f = one(JobSpec.Annotate(src("rotated.pdf"), (0..3).associateWith { marks }, "editable", editable = true))
+        val flat = one(JobSpec.Annotate(src("rotated.pdf"), (0..3).associateWith { marks }, "flat"))
+        fun shot(x: File, p: Int) = view(x) { v -> v.renderPage(p, v.pageSizes[p].width.toInt()) }
+        fun differ(a: Bitmap, b: Bitmap): Int {
+            fun all(x: Bitmap) = IntArray(x.width * x.height).also { x.getPixels(it, 0, x.width, 0, 0, x.width, x.height) }
+            val (c, d) = all(a) to all(b)
+            return c.indices.count { i -> c[i] != d[i] && abs(Color.red(c[i]) - Color.red(d[i])) + abs(Color.green(c[i]) - Color.green(d[i])) + abs(Color.blue(c[i]) - Color.blue(d[i])) > 150 }
+        }
+        val (bare, found) = lift(f)
+        assertEquals(setOf(0, 1, 2, 3), found.keys)
+        for (p in 0..3) {
+            assertTrue("same look on page $p: ${differ(shot(f, p), shot(flat, p))}", differ(shot(f, p), shot(flat, p)) < 40)
+            assertTrue("the copy shows none of them, page $p", differ(shot(bare, p), shot(src("rotated.pdf").path.let(::File), p)) == 0)
+            val back = found.getValue(p)
+            assertEquals(marks.map { it::class }, back.map { it::class })
+            for ((a, b) in marks.zip(back)) {
+                val h = OverlayRenderer::textHeight
+                assertTrue("page $p: $a became $b", around(OverlayOps.bounds(a, h), OverlayOps.bounds(b, h)))
+            }
+            val text = back[0] as TextElement
+            assertEquals(marks[0], text.copy(id = "t", x = 300f, y = 60f))
+            assertEquals(0x66FFEB00, (back[6] as MarkupElement).color)
+            assertEquals(2, (back[6] as MarkupElement).rects.size)
+            assertEquals(listOf(ShapeKind.RECTANGLE, ShapeKind.ELLIPSE, ShapeKind.ARROW, ShapeKind.LINE), back.filterIsInstance<ShapeElement>().map { it.kind })
+            assertEquals("Please check", (back[8] as NoteElement).text)
+        }
+
+        // Change some on page 1, remove all on page 2, leave the rest alone.
+        val next = found.toMutableMap()
+        next[0] = found.getValue(0).mapNotNull { when (it) {
+            is InkElement -> OverlayOps.translate(it, 0f, 200f)
+            is NoteElement -> it.copy(text = "Checked")
+            is TextElement -> null
+            else -> it
+        } } + ShapeElement("new", ShapeKind.LINE, PointPt(10f, 600f), PointPt(60f, 600f), Color.GREEN, 4f)
+        next.remove(1)
+        val g = one(JobSpec.Annotate(SourceFile(f.path, "f"), next, "again", editable = true, lifted = true))
+        val (_, again) = lift(g)
+        assertEquals(setOf(0, 2, 3), again.keys)
+        assertEquals("unchanged annotations keep every value", found.getValue(2), again.getValue(2))
+        assertEquals(9, again.getValue(0).size)
+        assertTrue(again.getValue(0).none { it is TextElement })
+        assertEquals("Checked", again.getValue(0).filterIsInstance<NoteElement>().single().text)
+        assertEquals(500f, again.getValue(0).filterIsInstance<InkElement>().single().points[0].y, 0.1f)
+        view(g) { v ->
+            val b = v.renderPage(0, (v.pageSizes[0].width * 2).toInt())
+            assertTrue("moved line", near(b.getPixel(200, 1000), 255, 0, 0) && !near(b.getPixel(200, 600), 255, 0, 0))
+        }
+
+        // Made a fixed part of the page: nothing left to change, and it looks the same.
+        val fixed = one(JobSpec.Annotate(SourceFile(f.path, "f"), found, "fixed", editable = false, lifted = true))
+        val (_, rest) = lift(fixed)
+        assertTrue(rest.values.flatten().all { it is NoteElement } && rest.size == 4)
+        for (p in 0..3) assertTrue("fixed page $p: ${differ(shot(fixed, p), shot(f, p))}", differ(shot(fixed, p), shot(f, p)) < 40)
+    }
+
+    @Test fun annotationsOfOtherAppsAreHandledWithCare() {
+        val file = File(root, "foreign.pdf")
+        com.tom_roush.pdfbox.pdmodel.PDDocument().use { doc ->
+            val page = com.tom_roush.pdfbox.pdmodel.PDPage(com.tom_roush.pdfbox.pdmodel.common.PDRectangle(600f, 800f)).also { doc.addPage(it) }
+            fun annotation(type: String, more: String): com.tom_roush.pdfbox.cos.COSDictionary {
+                val p = com.tom_roush.pdfbox.pdfparser.PDFStreamParser("<< /Type /Annot /Subtype /$type $more >>".toByteArray())
+                return p.parseNextToken() as com.tom_roush.pdfbox.cos.COSDictionary
+            }
+            val all = listOf(
+                annotation("Highlight", "/Rect [100 600 200 620] /QuadPoints [100 620 200 620 100 600 200 600] /C [1 1 0] /Contents (A remark) /T (Reviewer)"),
+                annotation("Square", "/Rect [100 500 200 550] /C [1 0 0] /IC [0 1 0] /BS << /W 2 >>"),
+                annotation("Square", "/Rect [100 400 200 450] /C [1 0 0] /BS << /W 2 >>"),
+                annotation("Ink", "/Rect [100 300 200 350] /C [1 0 0] /InkList [[100 300 200 350] [100 350 200 300]]"),
+                annotation("Text", "/Rect [300 600 320 620] /Contents (Question) /T (Reviewer) /C [1 1 0]"),
+                annotation("FreeText", "/Rect [300 400 400 420] /Contents (Theirs) /DA (/Helv 12 Tf 0 g)"),
+                annotation("Link", "/Rect [300 300 400 320] /Border [0 0 0]"),
+            )
+            val answer = annotation("Text", "/Rect [300 600 320 620] /Contents (Answer)").apply { setItem("IRT", all[4]) }
+            page.cosObject.setItem(com.tom_roush.pdfbox.cos.COSName.ANNOTS, com.tom_roush.pdfbox.cos.COSArray().apply { (all + answer).forEach { add(it) } })
+            doc.save(file)
+        }
+        fun types(f: File) = com.tom_roush.pdfbox.pdmodel.PDDocument.load(f).use { d -> d.getPage(0).annotations.map { it.subtype + ":" + (it.contents ?: "") } }
+        val before = types(file)
+        val found = lift(file).second.getValue(0)
+        assertEquals("only what can be described completely", listOf(MarkupElement::class, ShapeElement::class), found.map { it::class })
+        assertTrue("text must show through", Color.alpha((found[0] as MarkupElement).color) < 128)
+
+        val moved = one(JobSpec.Annotate(SourceFile(file.path, "x"), mapOf(0 to found.map { OverlayOps.translate(it, 20f, 0f) }), "moved", true, true))
+        assertEquals("nothing may get lost", before, types(moved))
+        com.tom_roush.pdfbox.pdmodel.PDDocument.load(moved).use { d ->
+            val h = d.getPage(0).annotations[0]
+            assertEquals("Reviewer", h.cosObject.getString("T"))
+            assertEquals(120f, h.rectangle.lowerLeftX, 0.01f)
+            assertNotNull(h.normalAppearanceStream)
+        }
+        // Without the annotations in the list they are deleted, and only they.
+        assertEquals(before.drop(1).filterIndexed { i, _ -> i != 1 }, types(one(JobSpec.Annotate(SourceFile(file.path, "x"), emptyMap(), "less", true, true))))
+        // A mark with a remark stays an annotation, or the remark would be gone.
+        val fixed = types(one(JobSpec.Annotate(SourceFile(file.path, "x"), mapOf(0 to found), "fixed", false, true)))
+        assertEquals(before.filterIndexed { i, _ -> i != 2 }, fixed)
+    }
+
     @Test fun watermarkNumbersHeaderFooter() {
         val f = one(JobSpec.Stamp(
             src("mixed.pdf"), listOf(0, 1, 3), WatermarkSettings("DRAFT", opacity = .5f, rotation = 0f),

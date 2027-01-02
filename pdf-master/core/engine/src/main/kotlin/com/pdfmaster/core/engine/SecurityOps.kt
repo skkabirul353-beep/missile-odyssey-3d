@@ -4,6 +4,7 @@ import android.content.Context
 import com.pdfmaster.core.domain.DocumentInfo
 import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.JobContext
+import com.pdfmaster.core.domain.OverlayElement
 import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.MetadataValues
 import com.pdfmaster.core.domain.PdfMasterException
@@ -67,6 +68,28 @@ class DocumentInspector(private val context: Context) {
         files.requireSpace(target.parentFile!!, file.length())
         files.save(doc, target, JobContext(target.parentFile!!, temp, temp))
         info
+    }
+
+    /**
+     * Takes the annotations that the editor can change out of a document. [target] becomes a copy without them, to be
+     * shown below the editable elements. Returns an empty map, and writes nothing, when there are none.
+     */
+    fun lift(file: File, target: File, temp: File): Map<Int, List<OverlayElement>> = files.open(file, temp).use { doc ->
+        PdfFiles.guard {
+            val found = LinkedHashMap<Int, List<OverlayElement>>()
+            doc.pages.forEachIndexed { p, page ->
+                val known = Annotations.read(page, p)
+                if (known.isNotEmpty()) {
+                    found[p] = known.map { it.element }
+                    page.annotations = Annotations.without(page.annotations, known.map { it.dict })
+                }
+            }
+            if (found.isNotEmpty()) {
+                files.requireSpace(target.parentFile!!, file.length())
+                files.save(doc, target, JobContext(target.parentFile!!, temp, temp))
+            }
+            found
+        }
     }
 
     private fun info(doc: PDDocument): DocumentInfo {

@@ -240,6 +240,11 @@ class AnnotateViewModel @Inject constructor(
     var pageText by mutableStateOf<PageText?>(null)
         private set
     var outputName by mutableStateOf("")
+    /** The document's own annotations before any change. [file] is then a copy that doesn't show them. */
+    var initial by mutableStateOf<Overlays>(emptyMap())
+        private set
+    private var lifted = false
+    var editable by mutableStateOf(true)
     var failure by mutableStateOf<UserMessage?>(null)
         private set
     var message by mutableStateOf<UserMessage?>(null)
@@ -250,7 +255,9 @@ class AnnotateViewModel @Inject constructor(
     val overlays: Overlays get() = draft ?: history.present
     val elements: List<OverlayElement> get() = overlays[page].orEmpty()
     val current: OverlayElement? get() = elements.firstOrNull { it.id == selected }
-    val isEmpty: Boolean get() = history.present.values.all { it.isEmpty() }
+    val unchanged: Boolean get() = history.present == initial
+    /** Existing annotations can also be saved unchanged, as a fixed part of the page. */
+    val canSave: Boolean get() = !unchanged || initial.isNotEmpty()
     fun styleOf(p: Pen) = styles.getValue(if (p.shape != null) Pen.RECTANGLE else p)
     fun setStyle(p: Pen, s: PenStyle) { styles[if (p.shape != null) Pen.RECTANGLE else p] = s }
 
@@ -273,8 +280,9 @@ class AnnotateViewModel @Inject constructor(
                 source = SourceFile(f.path, s.source.name)
                 kept = s.source
                 outputName = s.outputName
+                editable = s.editable
+                file = if (s.lifted) lift(f) else f
                 history = History(s.overlays)
-                file = f
                 open(s.currentPage.coerceIn(sizes.indices))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -284,12 +292,28 @@ class AnnotateViewModel @Inject constructor(
     }
 
     fun start(doc: WorkingDoc, s: List<SizePt>) {
-        if (file != null || saved.get<Boolean>("stored") == true) return
+        if (source != null || saved.get<Boolean>("stored") == true) return
         source = doc.source
         sizes = s
         outputName = "${doc.baseName}_annotated"
-        file = doc.file
-        open(0)
+        viewModelScope.launch {
+            file = lift(doc.file)
+            history = History(initial)
+            open(0)
+        }
+    }
+
+    /** Makes the annotations of the document editable. Returns the file to show below them. */
+    private suspend fun lift(f: File): File {
+        val (copy, found) = try {
+            documents.lift(f)
+        } catch (e: PdfMasterException) {
+            // The annotations then stay where they are, and everything else works as usual.
+            null
+        } ?: return f
+        lifted = true
+        initial = found
+        return copy
     }
 
     fun open(p: Int) {
@@ -312,7 +336,7 @@ class AnnotateViewModel @Inject constructor(
             source = SourceFile(documents.openKept(File(it.path), like = File(s.path)).path, s.name)
             kept = it
         }
-        projects.save(projectId, ProjectKind.ANNOTATE, own.name, sizes.size, AnnotateState.serializer(), AnnotateState(own, history.present, page, outputName))
+        projects.save(projectId, ProjectKind.ANNOTATE, own.name, sizes.size, AnnotateState.serializer(), AnnotateState(own, history.present, page, outputName, lifted, editable))
         saved["stored"] = true
     }
 
@@ -391,7 +415,7 @@ class AnnotateViewModel @Inject constructor(
             try {
                 saver.drop()
                 persist()
-                started(queue.submit(tool.name, listOf(NewJob(outputName, JobSpec.Annotate(source!!, history.present, outputName))), projectId))
+                started(queue.submit(tool.name, listOf(NewJob(outputName, JobSpec.Annotate(source!!, history.present, outputName, editable, lifted))), projectId))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 message = Errors.describe(e)
@@ -406,7 +430,11 @@ class AnnotateViewModel @Inject constructor(
         appScope.launch { projects.delete(projectId) }
     }
 
-    override fun onCleared() = saver.flush(appScope)
+    override fun onCleared() {
+        saver.flush(appScope)
+        val shown = file
+        if (lifted && shown != null) appScope.launch(Dispatchers.IO) { shown.delete() }
+    }
 
     companion object { fun newId(): String = UUID.randomUUID().toString() }
 }
@@ -442,7 +470,7 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
     var more by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val signing = rememberSaveable { mutableStateOf(tool == Tool.SIGN) }
-    LaunchedEffect(Unit) { if (signing.value) { signing.value = false; if (vm.isEmpty) dialog = "sign" } }
+    LaunchedEffect(Unit) { if (signing.value) { signing.value = false; if (vm.unchanged) dialog = "sign" } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::addPicture) }
     val cur = vm.current
     BackHandler(more || vm.selected != null || vm.pen != Pen.SELECT) { if (more) more = false else { vm.selected = null; vm.pen = Pen.SELECT } }
@@ -463,10 +491,12 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
         }
         "note" -> TextDialog("Add note", "Note", "", "Add", { vm.add(NoteElement(AnnotateViewModel.newId(), at.x, at.y, it)); dialog = "" }, { dialog = "" }, multiline = true, support = "Saved as a real PDF comment.")
         "sign" -> SignatureDialog(vm) { dialog = "" }
-        "name" -> TextDialog("Save as new PDF", "File name", vm.outputName, "Save", { vm.outputName = it; dialog = ""; vm.export(tool, nav::job) }, { dialog = "" }, support = "Your original document stays unchanged.")
+        "name" -> TextDialog("Save as new PDF", "File name", vm.outputName, "Save", { vm.outputName = it; dialog = ""; vm.export(tool, nav::job) }, { dialog = "" }, support = "Your original document stays unchanged.") {
+            ToggleRow("Can be changed later", vm.editable, { vm.editable = it }, "Marks, drawings and added text stay editable here and in other PDF apps. Turn off to make them a fixed part of the page, where added text can also be found by search. Pictures and signatures are always fixed.")
+        }
         "discard" -> ConfirmDialog("Discard all changes?", "Everything you added to this document will be removed. The original PDF is not affected.", "Discard", { vm.discard(); nav.back() }, { dialog = "" }, destructive = true)
         "about" -> GlassDialog({ dialog = "" }, title = { Text("What this editor does") }, text = {
-            Text("You add text, drawings and comments on top of the pages. Text that is already in the PDF can be marked, but not rewritten.\n\nScanned pages are pictures. Use “Searchable PDF” first if you want to mark or search their text.")
+            Text("You add text, drawings and comments on top of the pages. Text that is already in the PDF can be marked, but not rewritten.\n\nMarks, drawings and comments from this app, and most of those from other apps, can be changed here too.\n\nScanned pages are pictures. Use “Searchable PDF” first if you want to mark or search their text.")
         }, confirmButton = { TextButton({ dialog = "" }) { Text("OK") } })
     }
 
@@ -491,13 +521,13 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
             Box {
                 ActionIcon(Ic.More, "More", { menu = true })
                 GlassMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Discard changes") }, { menu = false; dialog = "discard" }, enabled = !vm.isEmpty, leadingIcon = { Icon(Ic.Delete, null) })
+                    DropdownMenuItem({ Text("Discard changes") }, { menu = false; dialog = "discard" }, enabled = !vm.unchanged, leadingIcon = { Icon(Ic.Delete, null) })
                     DropdownMenuItem({ Text("About this editor") }, { menu = false; dialog = "about" }, leadingIcon = { Icon(Ic.Info, null) })
                 }
             }
         },
         trailing = {
-            val on = !vm.isEmpty && !vm.busy
+            val on = vm.canSave && !vm.busy
             Button({ dialog = "name" }, Modifier.then(if (on) Modifier.brandFill(GlassShape.capsule) else Modifier).testTag("export"), enabled = on, shape = GlassShape.capsule, colors = ButtonDefaults.buttonColors(Color.Transparent, colors.onPrimary), contentPadding = PaddingValues(horizontal = 18.dp)) { Text("Save") }
         },
     ) { p ->
@@ -548,7 +578,7 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
                             val grid = rememberLazyGridState(vm.page)
                             LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), grid, PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                                 items(vm.sizes.size) { i ->
-                                    PdfPageThumbnail(file, i, vm.sizes[i], i == vm.page, colors.primary, if (vm.overlays[i].isNullOrEmpty()) "${i + 1}" else "${i + 1} · edited", Modifier.clickable { vm.open(i) })
+                                    PdfPageThumbnail(file, i, vm.sizes[i], i == vm.page, colors.primary, if (vm.overlays[i].orEmpty() == vm.initial[i].orEmpty()) "${i + 1}" else "${i + 1} · edited", Modifier.clickable { vm.open(i) })
                                 }
                             }
                         }

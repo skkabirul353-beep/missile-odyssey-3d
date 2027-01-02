@@ -75,6 +75,9 @@ data class AnnotateState(
     val overlays: Map<Int, List<OverlayElement>>,
     val currentPage: Int,
     val outputName: String,
+    /** [overlays] includes the annotations that were in the document. False in projects of older versions. */
+    val lifted: Boolean = false,
+    val editable: Boolean = true,
 )
 
 @Serializable

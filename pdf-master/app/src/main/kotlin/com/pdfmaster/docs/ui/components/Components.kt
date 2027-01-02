@@ -519,12 +519,17 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () ->
 }
 
 @Composable
-fun TextDialog(title: String, label: String, initial: String, confirm: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit, number: Boolean = false, support: String? = null, multiline: Boolean = false, validate: (String) -> String? = { null }) {
+fun TextDialog(title: String, label: String, initial: String, confirm: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit, number: Boolean = false, support: String? = null, multiline: Boolean = false, validate: (String) -> String? = { null }, extra: @Composable () -> Unit = {}) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val error = validate(text)
     GlassDialog(
         onDismissRequest = onDismiss, title = { Text(title) },
-        text = { AppTextField(text, { text = it }, label, number = number, support = support, singleLine = !multiline, error = error.takeIf { text.isNotEmpty() }) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                AppTextField(text, { text = it }, label, number = number, support = support, singleLine = !multiline, error = error.takeIf { text.isNotEmpty() })
+                extra()
+            }
+        },
         confirmButton = { TextButton({ onConfirm(text) }, enabled = text.isNotBlank() && error == null) { Text(confirm) } },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
     )
