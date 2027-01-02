@@ -171,6 +171,8 @@ import com.pdfmaster.docs.ui.tools.MergeScreen
 import com.pdfmaster.docs.ui.tools.MetadataScreen
 import com.pdfmaster.docs.ui.tools.NumbersScreen
 import com.pdfmaster.docs.ui.tools.NupScreen
+import com.pdfmaster.docs.ui.tools.FormScreen
+import com.pdfmaster.docs.ui.tools.PrintScreen
 import com.pdfmaster.docs.ui.tools.PropertiesScreen
 import com.pdfmaster.docs.ui.tools.ProtectScreen
 import com.pdfmaster.docs.ui.tools.RepairScreen
@@ -484,6 +486,8 @@ private fun Screens(controller: NavHostController, shell: ShellViewModel) {
                 Tool.BLANK -> BlankScreen(vm)
                 Tool.REPAIR -> RepairScreen(vm)
                 Tool.PROPERTIES -> PropertiesScreen(vm)
+                Tool.FORM -> FormScreen(vm)
+                Tool.PRINT -> PrintScreen(vm)
                 Tool.WATERMARK -> WatermarkScreen(vm)
                 Tool.NUMBERS -> NumbersScreen(vm)
                 Tool.HEADER -> HeaderFooterScreen(vm)

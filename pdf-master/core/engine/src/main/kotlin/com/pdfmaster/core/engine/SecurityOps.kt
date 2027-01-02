@@ -3,6 +3,7 @@ package com.pdfmaster.core.engine
 import android.content.Context
 import com.pdfmaster.core.domain.DocumentInfo
 import com.pdfmaster.core.domain.ErrorCode
+import com.pdfmaster.core.domain.FormInfo
 import com.pdfmaster.core.domain.JobContext
 import com.pdfmaster.core.domain.OverlayElement
 import com.pdfmaster.core.domain.JobSpec
@@ -92,6 +93,12 @@ class DocumentInspector(private val context: Context) {
         }
     }
 
+    /** What the links of a document do, by page. Nothing is followed or run. */
+    fun links(file: File, temp: File, checkCancelled: () -> Unit = {}): Map<Int, List<PageLink>> = files.open(file, temp).use { doc -> PdfFiles.guard { LinkReader(doc).read(checkCancelled) } }
+
+    /** The form of a document. Its scripts are noticed but never run. */
+    fun form(file: File, temp: File): FormInfo = files.open(file, temp).use { doc -> PdfFiles.guard { FormReader(doc).info() } }
+
     private fun info(doc: PDDocument): DocumentInfo {
         val meta = doc.documentInformation
         val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
@@ -121,7 +128,7 @@ class DocumentInspector(private val context: Context) {
             ),
             created = date { meta.creationDate },
             modified = date { meta.modificationDate },
-            declared = enc?.let { e -> AccessPermission(e.permissions).let { PermissionSettings(it.canPrint(), it.canExtractContent(), it.canModify(), it.canModifyAnnotations()) } } ?: PermissionSettings(),
+            declared = enc?.let { e -> AccessPermission(e.permissions).let { PermissionSettings(it.canPrint(), it.canExtractContent(), it.canModify(), it.canModifyAnnotations(), it.canFillInForm()) } } ?: PermissionSettings(),
         )
     }
 }
@@ -144,7 +151,7 @@ internal class SecurityOps(private val context: Context, private val files: PdfF
                 setCanModify(spec.permissions.modify)
                 setCanAssembleDocument(spec.permissions.modify)
                 setCanModifyAnnotations(spec.permissions.annotate)
-                setCanFillInForm(spec.permissions.annotate)
+                setCanFillInForm(spec.permissions.fill ?: spec.permissions.annotate)
                 // Screen readers must keep working even when copying is restricted.
                 setCanExtractForAccessibility(true)
             }

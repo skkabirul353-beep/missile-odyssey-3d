@@ -172,10 +172,11 @@ private val Gray = ColorFilter.colorMatrix(ColorMatrix(FloatArray(20) { i -> if 
 
 /** One page, drawn lazily. The caller decides the shape, normally with the page's aspect ratio. */
 @Composable
-fun PageImage(file: File, page: Int, modifier: Modifier = Modifier, rotation: Int = 0, description: String? = "Page ${page + 1}", gray: Boolean = false) {
+fun PageImage(file: File, page: Int, modifier: Modifier = Modifier, rotation: Int = 0, description: String? = "Page ${page + 1}", gray: Boolean = false, keep: Boolean = false) {
     val pdf = LocalPdf.current
     var width by remember { mutableIntStateOf(0) }
-    var bitmap by remember(file, page) { mutableStateOf<Bitmap?>(null) }
+    // With [keep] the old picture stays until the page of a newer file is drawn.
+    var bitmap by remember(if (keep) null else file, page) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(file, page, width, rotation % 180) {
         if (width > 0) pdf.page(file, page, width)?.let { bitmap = it }
     }

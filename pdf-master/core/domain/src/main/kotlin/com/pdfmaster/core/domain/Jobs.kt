@@ -132,6 +132,8 @@ data class PermissionSettings(
     val copy: Boolean = true,
     val modify: Boolean = true,
     val annotate: Boolean = true,
+    /** Filling in forms. Null means the same as [annotate]. */
+    val fill: Boolean? = null,
 ) {
     val isUnrestricted: Boolean get() = print && copy && modify && annotate
 }
@@ -262,6 +264,10 @@ sealed interface JobSpec {
     /** Reads a damaged file as far as possible and writes a clean one. */
     @Serializable @SerialName("repair")
     data class Repair(val source: SourceFile, override val outputName: String) : JobSpec
+
+    /** [values] holds the changed fields by full name. With [flatten] the form becomes ordinary page content. */
+    @Serializable @SerialName("fillForm")
+    data class FillForm(val source: SourceFile, val values: Map<String, List<String>>, val flatten: Boolean, override val outputName: String) : JobSpec
 }
 
 @Serializable
@@ -318,6 +324,7 @@ data class DocumentPermissions(
     val extract: Boolean = true,
     val annotate: Boolean = true,
     val print: Boolean = true,
+    val fill: Boolean = true,
 ) {
     companion object {
         val ALL = DocumentPermissions()

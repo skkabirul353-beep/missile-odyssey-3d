@@ -73,7 +73,7 @@ class ScreensTest {
         Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocateDirect(4))
         RuntimeEnvironment.setQualifiers(size)
         RuntimeEnvironment.setFontScale(font)
-        val docs = listOf("photos.pdf" to "Summer catalogue.pdf", "twelve.pdf" to "Project handbook.pdf", "mixed.pdf" to "Meeting notes.pdf").map { (a, n) ->
+        val docs = listOf("photos.pdf" to "Summer catalogue.pdf", "twelve.pdf" to "Project handbook.pdf", "mixed.pdf" to "Meeting notes.pdf", "forms.pdf" to "Membership form.pdf").map { (a, n) ->
             val f = File(app.cacheDir, "seed/$n").apply { parentFile!!.mkdirs() }
             // Pictures can show nicer documents of the same names from a folder of their own.
             (System.getenv("PICTURE_DOCUMENTS")?.takeIf { set.isNotEmpty() }?.let { File(it, n) } ?: File(System.getProperty("documents")!!, a)).copyTo(f, true)
@@ -145,9 +145,9 @@ class ScreensTest {
                 ui.onNodeWithTag("tools").performScrollToNode(row)
                 ui.onAllNodes(row).onFirst().open()
                 if (t.takesPdf && tab != "start") {
-                    tap((if (t.category in setOf(Category.EDIT, Category.SECURE, Category.ENHANCE) || t == Tool.COMPRESS) docs[0] else docs[1]).name)
+                    tap((if (t == Tool.FORM) docs[3] else if (t.category in setOf(Category.EDIT, Category.SECURE, Category.ENHANCE) || t == Tool.COMPRESS) docs[0] else docs[1]).name)
                     if (t == Tool.SIGN && set.isEmpty()) tap("Cancel")
-                    wait(hasTestTag("editor") or hasTestTag("export") or hasTestTag("properties"))
+                    wait(hasTestTag("editor") or hasTestTag("export") or hasTestTag("properties") or hasTestTag("nofields"))
                 }
                 if (tab != null && tab != "start") { if (ui.onAllNodesWithTag("tab_$tab").fetchSemanticsNodes().isNotEmpty()) ui.onNodeWithTag("tab_$tab").apply { runCatching { performScrollTo() } }.performClick() else tap(tab) }
                 look(name)

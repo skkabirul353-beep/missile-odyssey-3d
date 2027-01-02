@@ -134,6 +134,7 @@ internal class PdfFiles(context: Context) {
                 extract = p.canExtractContent(),
                 annotate = p.canModifyAnnotations() || p.canModify(),
                 print = p.canPrint(),
+                fill = p.canFillInForm() || p.canModifyAnnotations() || p.canModify(),
             )
 
         private fun isNoSpace(e: Throwable?): Boolean = generateSequence(e) { it.cause }.take(8)

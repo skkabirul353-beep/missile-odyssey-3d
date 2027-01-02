@@ -10,9 +10,12 @@ import com.pdfmaster.core.domain.ImageFormat
 import com.pdfmaster.core.domain.JobContext
 import com.pdfmaster.core.domain.JobResult
 import com.pdfmaster.core.domain.JobSpec
+import com.pdfmaster.core.domain.Margins
 import com.pdfmaster.core.domain.OutputFile
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.PrintScale
 import com.pdfmaster.core.domain.Protection
+import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.domain.SourceFile
 import java.io.File
 import java.util.zip.Deflater
@@ -27,6 +30,7 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
     private val stamper = Stamper(context, files)
     private val security = SecurityOps(context, files)
     private val looks = PageLookOps(context, files)
+    private val forms = FormOps(context, files)
     private val text = TextOps(context, files, languages, budget)
 
     override fun run(spec: JobSpec, ctx: JobContext): JobResult {
@@ -78,6 +82,13 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
         ctx.tempDir.deleteRecursively()
     }
 
+    /** Writes the document for a print window: every page on a sheet of [paper], annotations and filled fields included. */
+    fun printSheets(source: File, pages: Int, paper: SizePt, margins: Margins, scale: PrintScale, target: File, ctx: JobContext) {
+        files.requireSpace(target.parentFile!!, source.length())
+        sheets.print(source, List(pages) { it }, paper, margins, scale, target, ctx)
+        validated(target, pages)
+    }
+
     private fun inputBytes(spec: JobSpec): Long = sourcesOf(spec).sumOf { File(it).length() }
 
     private fun dispatch(spec: JobSpec, ctx: JobContext, produced: MutableList<File>): JobResult {
@@ -125,6 +136,7 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             }
             is JobSpec.Unlock -> pdf { security.unlock(spec, it, ctx) }
             is JobSpec.Metadata -> pdf { security.metadata(spec, it, ctx) }
+            is JobSpec.FillForm -> pdf(FormOps.notes(spec)) { forms.fill(spec, it, ctx) }
             is JobSpec.Crop -> pdf { looks.crop(spec, it, ctx) }
             is JobSpec.Grayscale -> {
                 val f = target()
@@ -264,6 +276,7 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             is JobSpec.Protect -> listOf(spec.source.path)
             is JobSpec.Unlock -> listOf(spec.source.path)
             is JobSpec.Metadata -> listOf(spec.source.path)
+            is JobSpec.FillForm -> listOf(spec.source.path)
             is JobSpec.Crop -> listOf(spec.source.path)
             is JobSpec.Grayscale -> listOf(spec.source.path)
             is JobSpec.Repair -> listOf(spec.source.path)

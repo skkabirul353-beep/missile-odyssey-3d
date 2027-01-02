@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui
 
+import android.app.Activity
 import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -13,8 +14,11 @@ import com.pdfmaster.core.domain.CompressionSettings
 import com.pdfmaster.core.domain.DocumentInfo
 import com.pdfmaster.core.domain.DocumentPermissions
 import com.pdfmaster.core.domain.ErrorCode
+import com.pdfmaster.core.domain.FormInfo
 import com.pdfmaster.core.domain.JobContext
+import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.PrintScale
 import com.pdfmaster.core.domain.Secrets
 import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.engine.EngineProcessor
@@ -27,7 +31,9 @@ import com.pdfmaster.docs.data.Storage
 import com.pdfmaster.docs.data.WorkingDoc
 import com.pdfmaster.docs.work.JobQueue
 import com.pdfmaster.docs.work.NewJob
+import com.pdfmaster.docs.work.Printing
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -169,6 +175,29 @@ class ToolViewModel @Inject constructor(
 
     fun holdSecret(s: Secrets): String = queue.holdSecret(s)
     val installedLanguages: List<String> get() = languages.installed()
+
+    suspend fun fields(doc: WorkingDoc): Result<FormInfo> = try { Result.success(documents.form(doc.file)) } catch (e: PdfMasterException) { Result.failure(e) }
+
+    /** The document exactly as it would be saved, in a private folder the caller removes. Null when that fails. */
+    suspend fun tryFill(doc: WorkingDoc, values: Map<String, List<String>>): File? = withContext(Dispatchers.IO) {
+        val me = coroutineContext
+        val dir = storage.tempDir()
+        try {
+            runInterruptible { File(engine.run(JobSpec.FillForm(doc.source, values, false, "preview"), JobContext(dir, File(dir, "work"), dir, checkCancelled = { me.ensureActive() })).outputs.single().path) }
+        } catch (e: CancellationException) {
+            dir.deleteRecursively()
+            throw e
+        } catch (_: Exception) {
+            dir.deleteRecursively()
+            null
+        }
+    }
+
+    /** Opens Android's print window. */
+    fun print(activity: Activity, doc: WorkingDoc, sizes: List<SizePt>, scale: PrintScale) {
+        runCatching { Printing.start(activity, engine, storage.tempDir(), doc.file, doc.baseName, sizes, scale) { message = Errors.describe(it) } }
+            .onFailure { message = UserMessage("Printing isn’t available", "This device can’t open the print window.") }
+    }
 
     suspend fun info(doc: WorkingDoc): DocumentInfo? = runCatching { documents.info(doc) }.getOrNull()
 

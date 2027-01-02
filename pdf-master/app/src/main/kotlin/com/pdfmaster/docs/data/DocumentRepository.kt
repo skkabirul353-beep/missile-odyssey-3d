@@ -249,6 +249,26 @@ class DocumentRepository @Inject constructor(
         }
     }
 
+    /** What the links of a document do. Left out for very large files, where reading them would take too long. */
+    suspend fun links(working: File): Map<Int, List<com.pdfmaster.core.engine.PageLink>> = reading(working, emptyMap()) { temp, check -> if (working.length() > 40_000_000) emptyMap() else inspector.links(working, temp, check) }
+
+    private suspend fun <T> reading(working: File, otherwise: T, block: (File, () -> Unit) -> T): T = withContext(Dispatchers.IO) {
+        val me = currentCoroutineContext()
+        val temp = storage.tempDir()
+        try {
+            block(temp) { me.ensureActive() }
+        } catch (e: PdfMasterException) {
+            otherwise
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    suspend fun form(working: File): com.pdfmaster.core.domain.FormInfo = withContext(Dispatchers.IO) {
+        val temp = storage.tempDir()
+        try { inspector.form(working, temp) } finally { temp.deleteRecursively() }
+    }
+
     private fun idOf(f: File): String? = f.takeIf { it.parentFile == storage.unlocked }?.nameWithoutExtension?.dropLast(2)
     private suspend fun original(id: String): File = dao.get(id)?.let { localFile(it) }
         ?: storage.projects.listFiles().orEmpty().map { File(it, "$id.pdf") }.firstOrNull { it.isFile }
@@ -317,7 +337,7 @@ class DocumentRepository @Inject constructor(
         if (all.isEmpty()) return null
         val first = all.firstOrNull { it.first.open.isNotEmpty() }
         val open = first?.first?.open.orEmpty()
-        val p = all.map { it.first.permissions }.reduce { a, b -> PermissionSettings(a.print && b.print, a.copy && b.copy, a.modify && b.modify, a.annotate && b.annotate) }
+        val p = all.map { it.first.permissions }.reduce { a, b -> PermissionSettings(a.print && b.print, a.copy && b.copy, a.modify && b.modify, a.annotate && b.annotate, (a.fill ?: a.annotate) && (b.fill ?: b.annotate)) }
         // Without the owner password the restrictions have to stay, so they get one that nobody knows.
         val foreign = all.any { it.first.owner == null && !it.first.permissions.isUnrestricted }
         val owner = if (foreign) UUID.randomUUID().toString() + UUID.randomUUID() else all.firstNotNullOfOrNull { it.first.owner?.ifEmpty { null } } ?: open

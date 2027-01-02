@@ -135,11 +135,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pdfmaster.core.domain.ErrorCode
+import com.pdfmaster.core.domain.LinkTarget
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.RectPt
 import com.pdfmaster.core.domain.SizePt
 import com.pdfmaster.core.domain.TextSearch
 import com.pdfmaster.core.engine.OutlineEntry
+import com.pdfmaster.core.engine.PageLink
 import com.pdfmaster.core.engine.PageText
 import com.pdfmaster.docs.data.DocumentRepository
 import com.pdfmaster.docs.data.WorkingDoc
@@ -158,6 +160,7 @@ import com.pdfmaster.docs.ui.components.ChoiceChip
 import com.pdfmaster.docs.ui.components.ErrorState
 import com.pdfmaster.docs.ui.components.LabeledAction
 import com.pdfmaster.docs.ui.components.LoadingState
+import com.pdfmaster.docs.ui.components.MessageDialog
 import com.pdfmaster.docs.ui.components.PasswordDialog
 import com.pdfmaster.docs.ui.components.PdfPageThumbnail
 import com.pdfmaster.docs.ui.components.Pill
@@ -174,10 +177,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Fit { WIDTH, PAGE, ACTUAL }
 
@@ -297,6 +303,18 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         )
     }
 
+    /** The view as it is now, to come back to after following a link. */
+    fun bookmark(): () -> Unit {
+        val p = currentPage
+        val r = rect(p)
+        val x = -r.left / scale
+        val y = (top - r.top) / scale
+        return {
+            val now = rect(p)
+            offset = clamp(offset + Offset(-x * scale - now.left, top - y * scale - now.top))
+        }
+    }
+
     fun fit(f: Fit) {
         val p = currentPage
         scale = when (f) {
@@ -371,6 +389,14 @@ class ViewerViewModel @Inject constructor(private val saved: SavedStateHandle, p
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, PageText>?) = size > 12
     }
     var selection by mutableStateOf<Selection?>(null)
+    /** Links by page, as far as they were needed. */
+    val links = mutableStateMapOf<Int, List<PageLink>>()
+    private var details: Deferred<Map<Int, List<PageLink>>>? = null
+    /** The link being asked about, with the page it is on. */
+    var asked by mutableStateOf<Pair<Int, PageLink>?>(null)
+    var message by mutableStateOf<UserMessage?>(null)
+    /** Page and way back after a link led to another page. */
+    var back by mutableStateOf<Pair<Int, () -> Unit>?>(null)
     private var search: Job? = null
 
     init { open(null) }
@@ -407,6 +433,40 @@ class ViewerViewModel @Inject constructor(private val saved: SavedStateHandle, p
         texts[page]?.let { return it }
         val f = doc?.file ?: return null
         return runCatching { sessions.use(f) { it.text(page) } }.getOrNull()?.also { texts[page] = it }
+    }
+
+    suspend fun links(page: Int): List<PageLink> {
+        links[page]?.let { return it }
+        val f = doc?.file ?: return emptyList()
+        val l = runCatching { sessions.use(f) { it.links(page) } }.getOrDefault(emptyList())
+        if (links.size > 60) links.clear()
+        links[page] = l
+        // Pdfium knows the page a link leads to, but not the place on it, nor what the other kinds do.
+        if (details == null && l.any { it.target !is LinkTarget.Address }) details = viewModelScope.async { documents.links(f) }
+        return l
+    }
+
+    /** Follows the link at a point. Calls [otherwise] when there is none. */
+    fun follow(page: Int, x: Float, y: Float, slop: Float, otherwise: () -> Unit) {
+        viewModelScope.launch {
+            val l = links(page).map { it to it.near(x, y, slop) }.filter { it.second < Float.MAX_VALUE }.minByOrNull { it.second }?.first
+            if (l == null) otherwise() else follow(page, l)
+        }
+    }
+
+    suspend fun follow(page: Int, link: PageLink) {
+        val r = link.rects[0]
+        val t = if (link.target is LinkTarget.Address) link.target else
+            withTimeoutOrNull(1500) { details?.await() }?.get(page)?.firstOrNull { d -> d.rects[0].let { abs(it.centerX - r.centerX) < 2f && abs(it.centerY - r.centerY) < 2f } }?.target ?: link.target
+        when (t) {
+            is LinkTarget.Address -> asked = page to link
+            is LinkTarget.Blocked -> message = t.why.message()
+            is LinkTarget.Page -> view?.let { v ->
+                back = v.currentPage to v.bookmark()
+                v.goTo(t.index, t.y)
+            }
+            null -> message = com.pdfmaster.core.domain.BlockedLink.KIND.message()
+        }
     }
 
     /** Searches from the current page onwards and shows results while it is still running. */
@@ -529,13 +589,17 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
                                 item("Go to page", Ic.Range) { sheet = "goto" }
                                 if (vm.outline.isNotEmpty()) item("Contents", Ic.Contents) { sheet = "toc" }
                                 item("Full screen", Ic.Fullscreen) { full = true }
+                                item("Print", Ic.Print) { nav.tool(Tool.PRINT, doc.docId) }
                                 item("Document properties", Ic.Properties) { nav.tool(Tool.PROPERTIES, doc.docId) }
                             }
                         }
                     }
                 }
                 val lift by animateDpAsState(if (shown) below + DOCK else below, label = "pill")
-                Pill("${page + 1} / ${view.sizes.size}", Modifier.align(Alignment.BottomCenter).padding(bottom = lift + Space.s)) { sheet = "goto" }
+                Row(Modifier.align(Alignment.BottomCenter).padding(bottom = lift + Space.s), Arrangement.spacedBy(Space.s), Alignment.CenterVertically) {
+                    vm.back?.let { (p, go) -> Pill("Back to page ${p + 1}") { go(); vm.back = null } }
+                    Pill("${page + 1} / ${view.sizes.size}") { sheet = "goto" }
+                }
                 androidx.compose.animation.AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) {
                     Box(Modifier.padding(start = Space.m, end = Space.m, bottom = below + Space.s).widthIn(max = 480.dp).glass(GlassShape.panel, Glass.FLOAT).clip(GlassShape.panel)) {
                         Row(Modifier.fillMaxWidth().height(DOCK - Space.s).horizontalScroll(rememberScrollState()).padding(horizontal = Space.xs), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
@@ -573,6 +637,8 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
             }
         }
     }
+    vm.asked?.let { (_, l) -> (l.target as? LinkTarget.Address)?.let { a -> LinkDialog(a, { vm.message = it }) { vm.asked = null } } }
+    vm.message?.let { MessageDialog(it) { vm.message = null } }
     when (sheet) {
         "goto" -> TextDialog("Go to page", "Page", "", "Go", { view.goTo(it.toInt() - 1); sheet = "" }, { sheet = "" }, number = true, validate = { t ->
             if (t.toIntOrNull()?.let { it in 1..view.sizes.size } == true) null else "Enter a number from 1 to ${view.sizes.size}"
@@ -715,6 +781,8 @@ private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, above
         }
     }
 
+    LaunchedEffect(view) { snapshotFlow { view.visible.map { it.page } }.collectLatest { pages -> delay(120); for (p in pages) vm.links(p) } }
+
     fun animateZoom(target: Float, center: Offset) {
         motion?.cancel()
         motion = scope.launch {
@@ -730,14 +798,14 @@ private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, above
                 customActions = listOf(
                     CustomAccessibilityAction("Next page") { view.goTo(view.currentPage + 1); true },
                     CustomAccessibilityAction("Previous page") { view.goTo(view.currentPage - 1); true },
-                )
+                ) + vm.links[view.currentPage].orEmpty().filter { it.target != null }.take(20).map { l -> CustomAccessibilityAction(l.target!!.spoken()) { scope.launch { vm.follow(view.currentPage, l) }; true } }
             }
             .pointerInput(view) {
                 detectTapGestures(
                     onPress = { motion?.cancel() },
                     onDoubleTap = { o -> animateZoom(if (view.isZoomedOut) view.fitScale() * 2.5f else view.fitScale(), o) },
                     onLongPress = { o -> view.hit(o)?.let { (p, x, y) -> vm.selectWord(p, x, y, 24.dp.toPx() / view.scale) } },
-                    onTap = { if (vm.selection != null) vm.selection = null else tap() },
+                    onTap = { o -> if (vm.selection != null) vm.selection = null else view.hit(o)?.let { (p, x, y) -> vm.follow(p, x, y, 6.dp.toPx() / view.scale) { tap() } } ?: tap() },
                 )
             }
             .pointerInput(view) {
@@ -795,6 +863,7 @@ private fun PageArea(vm: ViewerViewModel, doc: WorkingDoc, view: Viewport, above
                 tiles.draw(this, v)
                 fun box(r: RectPt, c: Color) = drawRect(c, Offset(v.rect.left + r.left * view.scale, v.rect.top + r.top * view.scale), Size(r.width * view.scale, r.height * view.scale))
                 hitRects[v.page]?.forEach { (h, rects) -> rects.forEach { box(it, mark.copy(alpha = if (h == vm.hits.getOrNull(vm.hitIndex)) .5f else .22f)) } }
+                vm.asked?.takeIf { it.first == v.page }?.second?.rects?.forEach { box(it, select.copy(alpha = .25f)) }
                 vm.selection?.takeIf { it.page == v.page }?.let { s -> s.text.lineRects(s.range).forEach { box(it, select.copy(alpha = .3f)) } }
             }
         }

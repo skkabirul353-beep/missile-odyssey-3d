@@ -91,6 +91,7 @@ fun FileSheet(d: DocumentEntity?, vm: FilesViewModel, onClose: () -> Unit) {
                 } else {
                     if (d.isPdf) item { SheetLine(Ic.Eye, "Open", onClick = done { nav.viewer(d.id) }) }
                     if (d.isPdf) item { SheetLine(Ic.ToolsOn, "Edit or convert") { dialog = "tools" } }
+                    if (d.isPdf) item { SheetLine(Ic.Print, "Print", onClick = done { nav.tool(Tool.PRINT, d.id) }) }
                     item { SheetLine(Ic.Share, "Share", onClick = done { nav.share(listOf(d.id)) }) }
                     item { SheetLine(Ic.Save, "Save a copy to device", onClick = done { nav.save(listOf(d.id)) }) }
                     item { SheetLine(Ic.OpenExternal, "Open with another app", onClick = done { nav.openExternally(d.id) }) }

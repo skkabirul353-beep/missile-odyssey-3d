@@ -79,7 +79,7 @@ class AppTest : AppTestBase() {
             if (t.takesPdf) {
                 tap(doc.name)
                 if (t == Tool.SIGN) tap("Cancel") // the signature pad opens at once
-                val edit = when (t) { Tool.ANNOTATE, Tool.SIGN -> "editor"; Tool.PROPERTIES -> "properties"; else -> "export" }
+                val edit = when (t) { Tool.ANNOTATE, Tool.SIGN -> "editor"; Tool.PROPERTIES -> "properties"; Tool.FORM -> "nofields"; else -> "export" }
                 ui.waitUntil("${t.title} to open", 90_000) { ui.onAllNodesWithTag(edit).fetchSemanticsNodes().isNotEmpty() }
             } else wait(if (t == Tool.SCAN) "No pages" else t.title)
             backToTools()

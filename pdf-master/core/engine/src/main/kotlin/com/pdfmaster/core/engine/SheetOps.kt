@@ -12,12 +12,15 @@ import com.pdfmaster.core.domain.ImageItem
 import com.pdfmaster.core.domain.JobContext
 import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.LayoutException
+import com.pdfmaster.core.domain.Margins
 import com.pdfmaster.core.domain.NupPlanner
 import com.pdfmaster.core.domain.NupSettings
 import com.pdfmaster.core.domain.OverlayElement
 import com.pdfmaster.core.domain.PageBox
 import com.pdfmaster.core.domain.PageTransform
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.PrintPlanner
+import com.pdfmaster.core.domain.PrintScale
 import com.pdfmaster.core.domain.RectPt
 import com.pdfmaster.core.domain.Scaling
 import com.pdfmaster.core.domain.SheetPlan
@@ -101,6 +104,10 @@ internal class SheetComposer(private val context: Context, private val files: Pd
         }
     }
 
+    /** One page on each sheet of the paper the user chose in the print window. */
+    fun print(source: File, pages: List<Int>, paper: SizePt, margins: Margins, scale: PrintScale, target: File, ctx: JobContext): Int =
+        compose(source.path, target, ctx, { sizeOf -> PrintPlanner.plan(pages.map(sizeOf), paper, margins, scale) }, 0xFFFFFFFF.toInt(), { _, _, _ -> emptyList() }) { _, _ -> }
+
     private fun compose(
         source: String,
         target: File,
@@ -119,7 +126,8 @@ internal class SheetComposer(private val context: Context, private val files: Pd
                 }
             }
             if (plans.isEmpty()) throw PdfMasterException(ErrorCode.INVALID_SETTINGS, "Select at least one page")
-            OverlayForms(context, files, out, ctx.tempDir).use { overlays ->
+            OverlayForms(context, files, src, ctx.tempDir).use { missing -> OverlayForms(context, files, out, ctx.tempDir).use { overlays ->
+                PdfFiles.guard { FormOps(context, files).complete(src, missing, ctx.checkCancelled) }
                 val deco = overlays.create(plans.mapIndexed { i, p -> p.size to decorate(i, p, plans.size) }, ctx.checkCancelled)
                 val stamper = PageStamper(out, src)
                 plans.forEachIndexed { i, plan ->
@@ -144,7 +152,7 @@ internal class SheetComposer(private val context: Context, private val files: Pd
                 }
                 files.save(out, target, ctx)
                 ctx.progress(plans.size + 1, plans.size + 1)
-            }
+            } }
             plans.size
         }
     }

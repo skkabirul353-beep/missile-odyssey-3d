@@ -32,7 +32,8 @@ enum class Tool(val title: String, val summary: String, private val glyph: () ->
     CARDS("ID Card Layout", "Print ID cards or photos at their true size", { Ic.IdCard }, Category.CREATE, "passport photo print identity driver license licence business card"),
     TEXT("Extract Text", "Save the text of a PDF as a text file", { Ic.ExtractText }, Category.CREATE, "txt copy convert word words"),
 
-    ANNOTATE("Annotate", "Write, draw, highlight and add pictures", { Ic.Annotate }, Category.EDIT, "edit text pen note highlighter shape comment draw write mark underline strikethrough arrow fill form"),
+    ANNOTATE("Annotate", "Write, draw, highlight and add pictures", { Ic.Annotate }, Category.EDIT, "edit text pen note highlighter shape comment draw write mark underline strikethrough arrow"),
+    FORM("Fill Form", "Fill in text fields, boxes and lists", { Ic.Form }, Category.EDIT, "fill form forms field fields checkbox radio dropdown acroform application flatten complete answer"),
     ORGANIZE("Organize Pages", "All page tools in one editor", { Ic.Organize }, Category.EDIT, "remove duplicate blank move reverse replace insert rotate delete pages arrange"),
     ROTATE("Rotate Pages", "Turn pages that lie on their side", { Ic.RotatePdf }, Category.EDIT, "turn sideways landscape portrait upside down orientation"),
     DELETE("Delete Pages", "Remove pages you don’t need", { Ic.DeletePages }, Category.EDIT, "remove erase cut out pages"),
@@ -46,6 +47,7 @@ enum class Tool(val title: String, val summary: String, private val glyph: () ->
     SPLIT("Split PDF", "Cut a document into separate files", { Ic.Split }, Category.MANAGE, "extract separate divide pages break"),
     COMPRESS("Compress PDF", "Shrink documents with large pictures", { Ic.Compress }, Category.MANAGE, "reduce size smaller optimize optimise shrink email"),
     NUP("Pages per Sheet", "Put 2 to 16 pages on one sheet", { Ic.Nup }, Category.MANAGE, "n-up nup layout print handout grid 4 in 1 save paper"),
+    PRINT("Print PDF", "Send a document to a printer", { Ic.Print }, Category.MANAGE, "printer paper wifi copies hard copy printout"),
     BOOKLET("Booklet Maker", "Order pages for folding and stapling", { Ic.Booklet }, Category.MANAGE, "book print duplex imposition brochure"),
     BATCH("Batch Processing", "Run one tool on many files", { Ic.Batch }, Category.MANAGE, "multiple bulk many files at once"),
 

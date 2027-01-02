@@ -387,3 +387,34 @@ object CardPlanner {
         }
     }
 }
+
+@Serializable
+enum class PrintScale { FIT, ACTUAL }
+
+/** Places the pages of a document on the paper chosen for printing, one page on each sheet. */
+object PrintPlanner {
+    /** Paper that differs by less than this counts as the same size; Letter and A4 are much further apart. */
+    private const val SAME = 4f
+
+    /** Most pages are wider than high. Square pages count as upright. */
+    fun isLandscape(pages: List<SizePt>): Boolean = pages.count { it.isLandscape } * 2 > pages.size
+
+    /** [margins] is the edge the printer can't print on. */
+    fun plan(pages: List<SizePt>, sheet: SizePt, margins: Margins, scale: PrintScale): List<SheetPlan> {
+        val whole = RectPt(0f, 0f, sheet.width, sheet.height)
+        val area = RectPt(margins.left, margins.top, sheet.width - margins.right, sheet.height - margins.bottom).takeIf { it.width >= GridMath.MIN_CELL && it.height >= GridMath.MIN_CELL } ?: whole
+        val landscape = isLandscape(pages)
+        return pages.mapIndexed { i, page ->
+            // A single page lying the other way is turned, like a sheet of paper. If the user turned the paper instead, all pages stay upright.
+            val turn = page.width != page.height && page.isLandscape != landscape && sheet.isLandscape == landscape
+            val shown = if (turn) page.rotated(90) else page
+            val same = kotlin.math.abs(shown.width - sheet.width) < SAME && kotlin.math.abs(shown.height - sheet.height) < SAME
+            val content = when {
+                // Made for this paper: shrinking it would only add a second margin.
+                scale == PrintScale.ACTUAL || same -> RectPt.ofSize((sheet.width - shown.width) / 2, (sheet.height - shown.height) / 2, shown.width, shown.height)
+                else -> Scaling.place(shown, area, ScaleMode.FIT, HAlign.CENTER, VAlign.CENTER)
+            }
+            SheetPlan(sheet, listOf(whole), listOf(Placement(i, whole, content, if (turn) 90 else 0, true)), area)
+        }
+    }
+}

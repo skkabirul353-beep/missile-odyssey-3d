@@ -6,8 +6,10 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.os.ParcelFileDescriptor
 import com.pdfmaster.core.domain.ErrorCode
+import com.pdfmaster.core.domain.LinkTarget
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.RectPt
+import com.pdfmaster.core.domain.SafeLinks
 import com.pdfmaster.core.domain.SizePt
 import io.legere.pdfiumandroid.PdfDocument
 import io.legere.pdfiumandroid.PdfPage
@@ -20,6 +22,11 @@ import java.io.IOException
 import kotlin.math.sqrt
 
 data class OutlineEntry(val title: String, val page: Int, val depth: Int)
+
+/** An area of a page, as displayed, that leads somewhere. [target] is null when Pdfium can't tell what it does. */
+data class PageLink(val rects: List<RectPt>, val target: LinkTarget?) {
+    fun near(x: Float, y: Float, slop: Float): Float = rects.minOf { r -> maxOf(maxOf(r.left - x, 0f, x - r.right), maxOf(r.top - y, 0f, y - r.bottom)) }.let { if (it <= slop) it else Float.MAX_VALUE }
+}
 
 /** Text of one page. [rects] holds the displayed position of each character, null where it has none. */
 class PageText(val text: String, private val rects: Array<RectPt?>) {
@@ -161,22 +168,54 @@ class PdfRenderSession private constructor(
             p.openTextPage().use { t ->
                 val n = t.textPageCountChars()
                 if (n <= 0) return@use PageText.EMPTY
-                val s = pageSizes[pageIndex]
-                val w = (s.width * PRECISION).toInt()
-                val h = (s.height * PRECISION).toInt()
                 val sb = StringBuilder(n)
                 val rects = arrayOfNulls<RectPt>(n)
                 for (i in 0 until n) {
                     sb.append(char(t, i))
                     val b: RectF = t.textPageGetCharBox(i) ?: continue
-                    val r = p.mapRectToDevice(0, 0, w, h, 0, b)
-                    rects[i] = RectPt(
-                        minOf(r.left, r.right) / PRECISION_F, minOf(r.top, r.bottom) / PRECISION_F,
-                        maxOf(r.left, r.right) / PRECISION_F, maxOf(r.top, r.bottom) / PRECISION_F,
-                    )
+                    rects[i] = displayed(p, pageIndex, b)
                 }
                 PageText(sb.toString(), rects)
             }
+        }
+    }
+
+    /** Where a rectangle of the page's own coordinates is seen. */
+    private fun displayed(p: PdfPage, pageIndex: Int, b: RectF): RectPt {
+        val s = pageSizes[pageIndex]
+        val r = p.mapRectToDevice(0, 0, (s.width * PRECISION).toInt(), (s.height * PRECISION).toInt(), 0, b)
+        return RectPt(
+            minOf(r.left, r.right) / PRECISION_F, minOf(r.top, r.bottom) / PRECISION_F,
+            maxOf(r.left, r.right) / PRECISION_F, maxOf(r.top, r.bottom) / PRECISION_F,
+        )
+    }
+
+    /** Links the document defines, and web and mail addresses that are only written on the page. */
+    fun links(pageIndex: Int): List<PageLink> = synchronized(this) {
+        PdfFiles.guard {
+            val p = page(pageIndex)
+            val out = ArrayList<PageLink>()
+            for (l in p.getPageLinks()) {
+                if (out.size >= MAX_LINKS) break
+                val r = displayed(p, pageIndex, l.bounds)
+                if (r.width <= 0f || r.height <= 0f) continue
+                val uri = l.uri
+                val to = l.destPageIdx ?: -1
+                out += PageLink(listOf(r), if (!uri.isNullOrBlank()) SafeLinks.of(uri) else if (to in 0 until pageCount) LinkTarget.Page(to) else null)
+            }
+            val defined = out.flatMap { it.rects }
+            p.openTextPage().use { t ->
+                t.loadWebLink()?.use { w ->
+                    for (i in 0 until w.countWebLinks()) {
+                        if (out.size >= MAX_LINKS) break
+                        val target = SafeLinks.of(w.getURL(i, 4096).orEmpty().trimEnd('\u0000')) as? LinkTarget.Address ?: continue
+                        val rects = List(w.countRects(i)) { displayed(p, pageIndex, w.getRect(i, it)) }.filter { it.width > 0f && it.height > 0f }
+                        // What the author made of the same words counts more.
+                        if (rects.isNotEmpty() && rects.none { r -> defined.any { d -> r.centerX in d.left..d.right && r.centerY in d.top..d.bottom } }) out += PageLink(rects, target)
+                    }
+                }
+            }
+            out
         }
     }
 
@@ -208,6 +247,7 @@ class PdfRenderSession private constructor(
         private const val PRECISION = 20
         private const val PRECISION_F = 20f
         private const val MAX_OPEN_PAGES = 3
+        private const val MAX_LINKS = 2000
         private var core: PdfiumCore? = null
 
         @Synchronized
