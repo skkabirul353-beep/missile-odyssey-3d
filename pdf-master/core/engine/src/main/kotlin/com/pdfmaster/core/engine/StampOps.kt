@@ -237,7 +237,8 @@ internal class Stamper(private val context: Context, private val files: PdfFiles
                     cs.fillColor(e.color)
                     cs.addRect(0.5f, 0.5f, s - 1, s - 1)
                     cs.fill()
-                    cs.strokeColor(0xFF3A2E05.toInt())
+                    val ink = 0xFF3A2E05.toInt()
+                    cs.strokeColor(if (e.color == OverlayOps.gray(e.color)) OverlayOps.gray(ink) else ink)
                     cs.setLineWidth(1.3f)
                     for (i in 0..2) {
                         cs.moveTo(5f, s - 6.5f - i * 4.5f)
