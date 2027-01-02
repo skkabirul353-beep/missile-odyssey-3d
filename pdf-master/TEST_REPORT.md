@@ -1,6 +1,6 @@
 # Test report
 
-Date: 1 January 2027.
+Date: 1 January 2027, **before the redesign**. The current results are in [UI_TEST_REPORT.md](UI_TEST_REPORT.md).
 
 **No real phone was used.** All device tests ran on an Android 14 (API 34) emulator without Google Play services and without
 hardware acceleration. The app is therefore not declared complete.

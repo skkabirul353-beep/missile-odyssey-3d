@@ -42,7 +42,7 @@ Calculated contrast: every accent on its container is at least 4.8:1, secondary 
 
 ## Type
 
-Manrope (SIL Open Font License), one variable file. Display 34, screen title 22, section 17, card title 15, body 16 and 14, description 12, button 14, metadata 11 sp. All sizes follow the system font size.
+Manrope (SIL Open Font License), one variable file. Display 34, screen title 22, section 17, card title 15, body 16 and 14, description 12, button 14, metadata 11 sp. All sizes follow the system font size. Captions on buttons, tabs and tool bars shrink a little before they would be cut off; file names use two lines and end with “…”.
 
 ## Icons
 
@@ -50,7 +50,7 @@ Manrope (SIL Open Font License), one variable file. Display 34, screen title 22,
 
 ## Space and shape
 
-Spacing 4, 8, 12, 16, 24, 32 dp. Corners 12 (fields), 16 (cards), 22 (large cards), 28 dp (dialogs). Touch targets at least 48 dp. Forms are at most 640 dp wide.
+Spacing 4, 8, 12, 16, 24, 32 dp. Corners 12 (fields, menus), 16 (cards), 22 (large cards), 28 dp (dialogs). Touch targets at least 48 dp. Forms and results are at most 640 dp wide and centered.
 
 ## Layout
 
@@ -58,7 +58,7 @@ Spacing 4, 8, 12, 16, 24, 32 dp. Corners 12 (fields), 16 (cards), 22 (large card
 |---|---|---|---|
 | under 360 dp | Bottom bar | 2 columns | Preview above tabs |
 | 360–599 dp | Bottom bar | 3 columns | Preview above tabs |
-| from 600 dp | Rail | as many 132 dp cards as fit | Preview beside settings |
+| from 600 dp | Rail | as many 136 dp cards as fit | Preview beside settings |
 
 ## Motion
 

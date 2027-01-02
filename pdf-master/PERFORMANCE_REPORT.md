@@ -7,18 +7,19 @@ that large documents work within the memory limit, and how the operations compar
 
 ## Document with 1000 pages (engine only)
 
-| Operation | First run | Second run |
-|---|---|---|
-| Open | 1.2 s | 1.3 s |
-| Render page 900 at 1080 pixels | 0.8 s | 1.7 s |
-| Reverse all pages | 53 s | 66 s |
-| 16 pages per sheet | 82 s | 104 s |
-| Split into files of 10 pages | 98 s | 126 s |
-| Number all pages | 211 s | 259 s |
+| Operation | First run | Second run | After the redesign |
+|---|---|---|---|
+| Open | 1.2 s | 1.3 s | 2.8 s |
+| Render page 900 at 1080 pixels | 0.8 s | 1.7 s | 1.5 s |
+| Reverse all pages | 53 s | 66 s | 103 s |
+| 16 pages per sheet | 82 s | 104 s | 138 s |
+| Split into files of 10 pages | 98 s | 126 s | 196 s |
+| Number all pages | 211 s | 259 s | 321 s |
 
-The second run shared the computer with another emulator, so it was slower.
+The second run shared the computer with another emulator. During the third one the computer was also building the app. The engine code
+for these operations did not change, but the runs cannot prove that the speed is the same.
 
-Largest memory use: 54 MB Java heap and 18 MB native heap.
+Largest memory use: 54 MB Java heap and 18 MB native heap; in the third run 38 MB and 14 MB.
 
 ## How memory is kept low
 
@@ -30,7 +31,7 @@ Largest memory use: 54 MB Java heap and 18 MB native heap.
 
 | Package | Size |
 |---|---|
-| Debug APK, three processor types, not shrunk | 75 MB |
+| Debug APK, three processor types, not shrunk | 69 MB |
 | Release APK, three processor types, shrunk | 46 MB |
 | Release bundle (AAB) | 33 MB |
 

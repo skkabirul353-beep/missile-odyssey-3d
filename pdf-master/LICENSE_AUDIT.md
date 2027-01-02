@@ -23,6 +23,9 @@ code and no paid SDK. All license texts ship with the app under Settings, Open-s
 
 The glyphless font for searchable PDFs, the app icon and the signature tools are original work of this project.
 
+Only for tests, not part of the app: Robolectric 4.18.1 (MIT), JUnit 4 (EPL 1.0), AndroidX Test (Apache 2.0). The screen tests on the
+development machine draw pages with the command line tools of Poppler; nothing of it is in the project or the app.
+
 ## Rejected
 
 | Component | Reason |

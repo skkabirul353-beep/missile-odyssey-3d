@@ -16,6 +16,12 @@
   add signature, document properties, custom page layout, OCR.
 * New settings: default paper size and unit.
 * Watermarks: choice of font, italic.
+* Tablets: centered forms, larger page tiles, a sensible first zoom in the viewer.
+* Large text and small phones: captions are no longer cut off.
+* Fixed: when cropping a PDF page or a picture, the frame could stay behind the finger on a busy phone.
+* Fixed: on scanned documents an explanation covered the signature pad.
+* Fixed: the automatic paper size in the settings did not follow a changed region.
+* New screen tests that run without a device, in four screen sizes.
 
 ### App builds and runs (1 January 2027)
 

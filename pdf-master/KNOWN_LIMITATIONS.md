@@ -6,7 +6,7 @@ Date: 1 January 2027.
 
 * The app was never used on a real phone. All device tests ran on one Android 14 emulator without Google Play services.
 * The camera was only tried with the emulator's simulated scene, never with paper.
-* Pinch zoom, dragging, handwritten signatures, ads and the consent form have not been tried by hand.
+* Pinch zoom, moving pages by dragging, handwritten signatures, ads and the consent form have not been tried by hand.
 * The release files are unsigned. There is no store material.
 
 ## Text recognition
@@ -31,10 +31,11 @@ Date: 1 January 2027.
 * Cropping hides the cut parts; they stay inside the file. The app says so on the crop screen.
 * Grayscale puts a neutral layer over the page. The file does not get smaller, and comments and form fields keep their colors.
 * Repair rebuilds the index of a file from what is still there. Pages whose data is gone stay lost.
-* Numbering all pages of a very long document is slow: 1000 pages took 211 seconds on the software emulator.
+* Numbering all pages of a very long document is slow: 1000 pages took 211 to 321 seconds on the software emulator.
 
 ## International use
 
 * The interface exists in English only, and its text is not in string resources yet.
 * The unit for custom sizes follows the region of the phone until another one is chosen in the settings.
-* Accessibility has been designed in but not tested with TalkBack or large text.
+* Accessibility has not been tested with TalkBack. Names, the size of touch targets and text at 150 % are checked by tests on
+  the development machine.

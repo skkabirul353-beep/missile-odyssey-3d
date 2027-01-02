@@ -30,6 +30,19 @@ Unit tests, no device needed:
 ./gradlew :core:domain:test
 ```
 
+Screen tests, no device needed. They need Poppler (`pdftoppm`, `pdfinfo`, `pdftotext`) on the computer:
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+They open the screens in four sizes, check every control, and run those device tests that don't need text recognition, a camera or
+Android's own PDF writer. Pictures of single screens, saved in `app/build/screens`:
+
+```bash
+./gradlew :app:testDebugUnitTest --tests "*pictures" -Pset=dark -Ponly=HOME,NUP/Style
+```
+
 Engine and interface tests need an emulator or a phone. The interface tests **delete all documents inside the app**, so do not
 run them on a phone where you use PDF Master.
 
