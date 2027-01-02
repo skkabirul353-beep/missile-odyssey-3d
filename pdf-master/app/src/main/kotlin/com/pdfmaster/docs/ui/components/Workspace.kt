@@ -174,7 +174,7 @@ private fun TabStrip(tabs: List<ToolTab>, selected: Int, onSelect: (Int) -> Unit
     val x by animateDpAsState(tab * selected.coerceAtLeast(0), spring(0.8f, 500f), label = "x")
     val seen by animateFloatAsState(if (selected >= 0) 1f else 0f, label = "mark")
     Box(if (fits) Modifier.padding(horizontal = Space.s) else Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.s)) {
-        Box(Modifier.offset(x).size(tab, 54.dp).padding(horizontal = 2.dp).graphicsLayer { alpha = seen }.background(MaterialTheme.colorScheme.primaryContainer, GlassShape.chip))
+        Box(Modifier.offset(x).size(tab, 54.dp).padding(horizontal = 2.dp).graphicsLayer { alpha = seen }.glass(GlassShape.chip, Glass.TINT))
         Row {
             tabs.forEachIndexed { i, t ->
                 val fg by animateColorAsState(if (i == selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, label = "tab")

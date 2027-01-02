@@ -103,7 +103,10 @@ import com.pdfmaster.docs.ui.components.ToggleRow
 import com.pdfmaster.docs.ui.components.ToolTab
 import com.pdfmaster.docs.ui.components.Workspace
 import com.pdfmaster.docs.ui.icons.Ic
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassShape
 import com.pdfmaster.docs.ui.theme.Space
+import com.pdfmaster.docs.ui.theme.glass
 import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.work.NewJob
 import java.text.DateFormat
@@ -274,7 +277,7 @@ fun CompressFields(s: CompressionSettings, onChange: (CompressionSettings) -> Un
         for (l in levels) {
             val on = if (l.settings == null) custom else !custom && l.settings == s
             Column(
-                Modifier.weight(1f).clip(MaterialTheme.shapes.small).background(if (on) c.primaryContainer else c.surfaceContainerHigh).border(if (on) 2.dp else 0.dp, if (on) c.primary else Color.Transparent, MaterialTheme.shapes.small)
+                Modifier.weight(1f).glass(GlassShape.chip, if (on) Glass.TINT else Glass.INSET).clip(GlassShape.chip)
                     .selectable(on, role = Role.RadioButton) { custom = l.settings == null; l.settings?.let(onChange) }.padding(horizontal = 4.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

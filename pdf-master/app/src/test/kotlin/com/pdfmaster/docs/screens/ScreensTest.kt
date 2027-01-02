@@ -14,7 +14,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pdfmaster.docs.MainActivity
 import com.pdfmaster.docs.PdfMasterApp
+import com.pdfmaster.docs.data.ColorTheme
 import com.pdfmaster.docs.data.DocumentEntity
+import com.pdfmaster.docs.data.Look
+import com.pdfmaster.docs.data.ThemeMode
 import com.pdfmaster.docs.ui.Category
 import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
@@ -74,6 +77,8 @@ class ScreensTest {
             runBlocking { app.documents.importPdf(Uri.fromFile(f)) }
         }
         runBlocking { for (t in listOf(Tool.MERGE, Tool.ANNOTATE, Tool.COMPRESS)) if (t.name !in app.settings.favouriteTools.first()) app.settings.toggleFavourite(t.name); app.settings.setSolidSurfaces("solid" in set) }
+        // A theme is chosen by its name in the name of the set.
+        runBlocking { app.settings.setLook(Look(theme = ColorTheme.entries.firstOrNull { it.name.lowercase() in set } ?: ColorTheme.CLASSIC)) }
         launch()
         for (s in screens) try { visit(s, docs) } catch (e: Throwable) {
             problems += "$s: does not open, ${e.message?.lines()?.take(3)?.joinToString(" ")}"
@@ -92,9 +97,17 @@ class ScreensTest {
         if (ui.onAllNodesWithTag("home").fetchSemanticsNodes().isEmpty() && ui.onAllNodes(hasText("Settings")).fetchSemanticsNodes().isEmpty()) launch()
         val (id, tab) = name.split('/').let { it[0] to it.getOrNull(1) }
         when (id) {
+            // LOOK/OCEAN-DARK changes the running app to that theme for the screens that follow.
+            "LOOK" -> {
+                val (theme, mode) = tab!!.split('-')
+                runBlocking { app.settings.setLook(Look(ThemeMode.valueOf(mode), ColorTheme.valueOf(theme))) }
+                shown = "_" + tab.lowercase()
+                ui.waitForIdle()
+            }
             "HOME" -> { nav("Home"); tab?.let { ui.onNodeWithTag("home").performScrollToNode(hasTestTag("tool_$it")) }; look(name) }
             "FIND" -> { nav("Home"); ui.onNodeWithTag("home").performScrollToIndex(0); ui.onNodeWithTag("toolsearch").performTextReplacement(tab ?: "sign"); look(name); ui.onNodeWithTag("toolsearch").performTextReplacement("") }
             "TOOLS", "FILES", "SETTINGS" -> { nav(id.lowercase().replaceFirstChar { it.uppercase() }); tab?.let { tap(it) }; look(name) }
+            "STUDIO" -> { nav("Settings"); tap("Theme Studio"); wait(hasTestTag("themes")); tab?.split("+")?.forEach { tap(it) }; look(name); if (ui.onAllNodes(hasText("Cancel")).fetchSemanticsNodes().isNotEmpty()) tap("Cancel"); back() }
             "VIEWER" -> {
                 nav("Files")
                 ui.onNodeWithTag("files").performScrollToNode(hasText(docs[0].name))
@@ -178,8 +191,9 @@ class ScreensTest {
         }
     }
 
+    private var shown = ""
     private fun save(name: String, b: Bitmap) {
-        File(System.getProperty("screens")!!).apply { mkdirs() }.resolve("${set}_${name.lowercase().replace('/', '_').replace(' ', '_')}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(System.getProperty("screens")!!).apply { mkdirs() }.resolve("$set${shown}_${name.lowercase().replace('/', '_').replace(' ', '_')}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** Draws the way a phone does, with Android's own renderer, so that live blur is part of the picture. */

@@ -8,15 +8,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.pdfmaster.docs.data.ThemeMode
 import com.pdfmaster.docs.ui.shell.Shell
 import com.pdfmaster.docs.ui.shell.ShellViewModel
+import com.pdfmaster.docs.ui.theme.Fade
 import com.pdfmaster.docs.ui.theme.PdfMasterTheme
+import com.pdfmaster.docs.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -24,22 +23,19 @@ class MainActivity : ComponentActivity() {
     private val shell: ShellViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        // The splash stays until the saved look is known, so the app never starts in a wrong one.
+        installSplashScreen().setKeepOnScreenCondition { shell.look.value == null }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            val mode by shell.theme.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-            val solid by shell.solid.collectAsStateWithLifecycle(false)
-            val dark = when (mode) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+            val look = shell.look.collectAsStateWithLifecycle().value ?: return@setContent
+            Fade(look to look.isDark()) { (shown, dark) ->
+                LaunchedEffect(dark) {
+                    val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, 0x66000000)
+                    enableEdgeToEdge(style, style)
+                }
+                PdfMasterTheme(shown, dark) { Shell(shell) }
             }
-            LaunchedEffect(dark) {
-                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, 0x66000000)
-                enableEdgeToEdge(style, style)
-            }
-            PdfMasterTheme(dark, solid) { Shell(shell) }
         }
         // A restored or relaunched activity still carries its old intent; handling it twice would import twice.
         val reopened = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0

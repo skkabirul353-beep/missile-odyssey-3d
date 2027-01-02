@@ -75,6 +75,7 @@ import com.pdfmaster.docs.ui.icons.Ic
 import com.pdfmaster.docs.ui.theme.Accent
 import com.pdfmaster.docs.ui.theme.Space
 import com.pdfmaster.docs.ui.theme.extra
+import com.pdfmaster.docs.ui.theme.tileColor
 import com.pdfmaster.docs.ui.tools.DocThumb
 import com.pdfmaster.docs.ui.tools.describe
 import java.io.File
@@ -119,9 +120,9 @@ fun HeroCard(title: String, body: String, icon: ImageVector, modifier: Modifier 
         modifier.pressScale(source).background(Brush.linearGradient(listOf(x.heroStart, x.heroEnd)), shape).clip(shape)
             .drawBehind {
                 // Light that falls through the glass from the upper right.
-                drawCircle(Brush.radialGradient(listOf(Color(0x66A9D2FF), Color.Transparent), Offset(size.width, 0f), size.maxDimension * 0.75f), size.maxDimension * 0.75f, Offset(size.width, 0f))
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent), Offset(size.width, 0f), size.maxDimension * 0.75f), size.maxDimension * 0.75f, Offset(size.width, 0f))
             }
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.28f))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.34f))), shape)
             .clickable(source, ripple(color = Color.White), role = Role.Button, onClick = onClick).padding(Space.l),
         Arrangement.SpaceBetween,
     ) {
@@ -263,7 +264,7 @@ fun PdfPageThumbnail(file: File, page: Int, size: SizePt, marked: Boolean, color
     val ratio = (size.width / size.height).coerceIn(0.1f, 10f)
     Column(modifier.clip(MaterialTheme.shapes.small), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(0.76f).clip(MaterialTheme.shapes.small).background(if (marked) color.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+            Modifier.fillMaxWidth().aspectRatio(0.76f).clip(MaterialTheme.shapes.small).background(if (marked) color.copy(alpha = 0.16f) else tileColor())
                 .border(if (marked) 2.5.dp else 1.dp, if (marked) color else Color.Transparent, MaterialTheme.shapes.small).padding(9.dp),
             Alignment.Center,
         ) { PageImage(file, page, Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 0.76f).alpha(if (marked || !dim) 1f else 0.6f)) }

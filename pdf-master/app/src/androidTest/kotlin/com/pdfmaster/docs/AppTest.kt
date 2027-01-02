@@ -30,12 +30,16 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pdfmaster.core.domain.Region
 import com.pdfmaster.core.engine.PdfRenderSession
+import com.pdfmaster.docs.data.ColorTheme
+import com.pdfmaster.docs.data.Look
+import com.pdfmaster.docs.data.ThemeMode
 import com.pdfmaster.docs.ui.Category
 import com.pdfmaster.docs.ui.Tool
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
@@ -572,6 +576,79 @@ class AppTest : AppTestBase() {
         tap("Settings")
         ui.onNode(switch(true)).performClick()
         ui.waitUntilAtLeastOneExists(switch(false), 30_000)
+    }
+
+    private fun look() = runBlocking { parts.settings.look.first() }
+    private fun saved(check: () -> Boolean) = ui.waitUntil(30_000) { ui.waitForIdle(); check() }
+    private fun studio() { launch(); tap("Settings"); ui.waitUntilAtLeastOneExists(hasText("Theme Studio"), 60_000); ui.onNode(hasText("Theme Studio") and hasClickAction()).open(); ui.waitUntilAtLeastOneExists(hasTestTag("themes"), 60_000) }
+    private fun choose(t: ColorTheme) = ui.onNodeWithTag("theme_${t.name}").open()
+    private fun preview(what: String) = ui.waitUntilAtLeastOneExists(hasContentDescription(what), 30_000)
+
+    /** A theme is shown first, changes the app only with Apply, and is there again after a restart. */
+    @Test fun everyThemeIsPreviewedAppliedAndRemembered() {
+        runBlocking { parts.settings.setLook(Look(ThemeMode.LIGHT)) }
+        studio()
+        for (t in ColorTheme.entries.filter { it != look().theme }) {
+            val before = look()
+            choose(t)
+            preview("Preview of ${t.title}, light")
+            assertEquals("A preview must not change the app", before, look())
+            ui.onNodeWithTag("export").performClick()
+            saved { look().theme == t }
+            ui.waitUntilAtLeastOneExists(hasText("${t.title} is in use"), 30_000)
+            ui.waitUntilAtLeastOneExists(hasTestTag("export") and isNotEnabled(), 30_000)
+        }
+        // Light and dark belong to every theme and don't change which one is chosen.
+        choose(ColorTheme.OCEAN)
+        ui.onNode(hasText("Dark") and hasClickAction()).open()
+        preview("Preview of Ocean Blue, dark")
+        ui.onNodeWithTag("export").performClick()
+        saved { look().let { it.theme == ColorTheme.OCEAN && it.mode == ThemeMode.DARK } }
+        scenario!!.close()
+        studio()
+        ui.waitUntilAtLeastOneExists(hasText("Ocean Blue is in use"), 30_000)
+        preview("Preview of Ocean Blue, dark")
+        // A look that was only tried out is gone after leaving.
+        choose(ColorTheme.SUNSET)
+        preview("Preview of Sunset Rose, dark")
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.waitUntilAtLeastOneExists(hasText("Ocean Blue", substring = true), 30_000)
+        assertEquals(ColorTheme.OCEAN, look().theme)
+        // The quick choice in the settings keeps the color theme.
+        ui.onNode(hasText("Light") and hasClickAction()).open()
+        saved { look().let { it.theme == ColorTheme.OCEAN && it.mode == ThemeMode.LIGHT } }
+        runBlocking { parts.settings.setLook(Look()) }
+    }
+
+    @Test fun customThemeIsMixedAndRemembered() {
+        runBlocking { parts.settings.setLook(Look(ThemeMode.LIGHT)) }
+        studio()
+        choose(ColorTheme.CUSTOM)
+        ui.waitUntilAtLeastOneExists(hasText("Your colors"), 30_000)
+        for (d in listOf("Main color: Teal", "Background: Green", "Glass tint: Sky")) ui.onNodeWithContentDescription(d).open()
+        ui.onNode(hasText("Lagoon") and hasClickAction()).open()
+        ui.onNodeWithContentDescription("Second color: mix your own").open()
+        ui.waitUntilAtLeastOneExists(hasText("Use color"), 30_000)
+        ui.onNode(hasContentDescription("Hue")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(20f) }
+        ui.onNode(hasText("Use color") and hasClickAction()).performClick()
+        ui.waitUntilDoesNotExist(hasText("Use color"), 30_000)
+        ui.onNode(hasContentDescription("Glass transparency")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1f) }
+        assertEquals("Nothing is saved before Apply", ColorTheme.CLASSIC, look().theme)
+        ui.onNodeWithTag("export").performClick()
+        saved { look().theme == ColorTheme.CUSTOM }
+        val saved = look().custom
+        val standard = com.pdfmaster.docs.data.CustomColors()
+        for ((a, b) in listOf(saved.primary to standard.primary, saved.secondary to standard.secondary, saved.background to standard.background, saved.tint to standard.tint, saved.glowA to standard.glowA)) assertNotEquals(b, a)
+        assertEquals(1f, saved.clear, 0.01f)
+        scenario!!.close()
+        studio()
+        ui.waitUntilAtLeastOneExists(hasText("Custom is in use"), 30_000)
+        assertEquals(saved, look().custom)
+        // “Start over” leads back to the standard colors, again only in the preview.
+        ui.onNode(hasText("Start over") and hasClickAction()).open()
+        ui.waitUntilAtLeastOneExists(hasTestTag("export") and isEnabled(), 30_000)
+        assertEquals(saved, look().custom)
+        runBlocking { parts.settings.setLook(Look()) }
     }
 
     @Test fun mergeOffersRecentDocuments() {

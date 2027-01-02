@@ -16,11 +16,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
-
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 private val Context.store by preferencesDataStore("settings", ReplaceFileCorruptionHandler { emptyPreferences() })
 
@@ -32,13 +31,21 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     private val gridKey = booleanPreferencesKey("files_grid")
     private val paperKey = stringPreferencesKey("default_paper")
     private val unitKey = stringPreferencesKey("default_unit")
+    private val colorKey = stringPreferencesKey("color_theme")
+    private val customKey = stringPreferencesKey("custom_theme")
     private val solidKey = booleanPreferencesKey("solid_surfaces")
     private val doneKey = intPreferencesKey("finished_since_ad")
     private val adKey = longPreferencesKey("last_full_screen_ad")
 
-    val theme: Flow<ThemeMode> = context.store.data.map { p -> ThemeMode.entries.firstOrNull { it.name == p[themeKey] } ?: ThemeMode.SYSTEM }
-    /** True when the user wants opaque surfaces in place of glass. */
-    val solidSurfaces: Flow<Boolean> = context.store.data.map { it[solidKey] ?: false }
+    /** How the app looks. Values that can't be read fall back to the default instead of failing. */
+    val look: Flow<Look> = context.store.data.map { p ->
+        Look(
+            ThemeMode.entries.firstOrNull { it.name == p[themeKey] } ?: ThemeMode.SYSTEM,
+            ColorTheme.entries.firstOrNull { it.name == p[colorKey] } ?: ColorTheme.CLASSIC,
+            p[customKey]?.let { runCatching { AppJson.decodeFromString(CustomColors.serializer(), it) }.getOrNull() } ?: CustomColors(),
+            p[solidKey] ?: false,
+        )
+    }.distinctUntilChanged()
     val favouriteTools: Flow<Set<String>> = context.store.data.map { it[favouritesKey] ?: emptySet() }
 
     /** Tool families folded away on Home. */
@@ -58,6 +65,8 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     }.let { }
     suspend fun setDefaultUnit(unit: String?) = context.store.edit { p -> if (unit == null) p.remove(unitKey) else p[unitKey] = unit }.let { }
 
+    /** Saves mode, color theme and custom colors in one step. */
+    suspend fun setLook(l: Look) = context.store.edit { it[themeKey] = l.mode.name; it[colorKey] = l.theme.name; it[customKey] = AppJson.encodeToString(CustomColors.serializer(), l.custom) }.let { }
     suspend fun setTheme(m: ThemeMode) = context.store.edit { it[themeKey] = m.name }.let { }
     suspend fun setSolidSurfaces(on: Boolean) = context.store.edit { it[solidKey] = on }.let { }
     suspend fun toggleFavourite(tool: String) = context.store.edit { p ->

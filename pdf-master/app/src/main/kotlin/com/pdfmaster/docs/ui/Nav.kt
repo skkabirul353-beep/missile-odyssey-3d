@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object PrivacyRoute
 @Serializable data object LicencesRoute
 @Serializable data object LanguagesRoute
+@Serializable data object ThemeRoute
 @Serializable data class ViewerRoute(val doc: String)
 @Serializable data class JobRoute(val batch: String)
 @Serializable data class ToolRoute(val tool: String, val doc: String? = null, val project: String? = null, val incoming: Boolean = false)

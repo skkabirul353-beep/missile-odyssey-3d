@@ -1,5 +1,9 @@
 package com.pdfmaster.docs.ui.shell
 
+import com.pdfmaster.docs.ui.settings.ThemeStudioScreen
+import com.pdfmaster.docs.ui.ThemeRoute
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -41,6 +45,7 @@ import com.pdfmaster.docs.ui.theme.Glass
 import com.pdfmaster.docs.ui.theme.GlassScene
 import com.pdfmaster.docs.ui.theme.GlassShape
 import com.pdfmaster.docs.ui.theme.backdrop
+import com.pdfmaster.docs.ui.theme.chosenColor
 import com.pdfmaster.docs.ui.theme.extra
 import com.pdfmaster.docs.ui.theme.glass
 import com.pdfmaster.docs.ui.theme.glassScene
@@ -199,8 +204,8 @@ class ShellViewModel @Inject constructor(
     val ads: Ads,
     settings: SettingsStore,
 ) : ViewModel() {
-    val theme = settings.theme
-    val solid = settings.solidSurfaces
+    /** Null until the saved look has been read. */
+    val look = settings.look.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var message by mutableStateOf<UserMessage?>(null)
     var toast by mutableStateOf<String?>(null)
     var busy by mutableStateOf<String?>(null)
@@ -392,13 +397,13 @@ private val NAV = 66.dp
 private fun BottomNavigationBar(current: Section?, below: Dp, scene: GlassScene?, onSelect: (Section) -> Unit) {
     val base = MaterialTheme.extra.glass.baseEnd
     // What scrolls below the bar fades out towards the edge of the screen.
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to base.copy(alpha = 0f), 0.6f to base.copy(alpha = 0.72f), 1f to base.copy(alpha = 0.94f))).padding(start = Space.l, end = Space.l, top = Space.l, bottom = below + Space.m), Alignment.Center) {
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to base.copy(alpha = 0f), 0.6f to base.copy(alpha = 0.5f), 1f to base.copy(alpha = 0.82f))).padding(start = Space.l, end = Space.l, top = Space.l, bottom = below + Space.m), Alignment.Center) {
         BoxWithConstraints(Modifier.widthIn(max = 460.dp).fillMaxWidth().height(NAV).glass(GlassShape.capsule, Glass.FLOAT, scene = scene).padding(5.dp)) {
             val item = maxWidth / Section.entries.size
             var last by remember { mutableIntStateOf(current?.ordinal ?: 0) }
             LaunchedEffect(current) { current?.let { last = it.ordinal } }
             val x by animateDpAsState(item * (current?.ordinal ?: last), spring(0.75f, 420f), label = "mark")
-            Box(Modifier.offset(x).width(item).fillMaxHeight().background(MaterialTheme.colorScheme.primary.copy(alpha = if (MaterialTheme.extra.dark) 0.20f else 0.12f), GlassShape.capsule))
+            Box(Modifier.offset(x).width(item).fillMaxHeight().glass(GlassShape.capsule, Glass.TINT))
             Row(Modifier.selectableGroup()) { for (s in Section.entries) NavItem(s, s == current, Modifier.width(item).fillMaxHeight()) { onSelect(s) } }
         }
     }
@@ -407,7 +412,7 @@ private fun BottomNavigationBar(current: Section?, below: Dp, scene: GlassScene?
 @Composable
 private fun NavItem(s: Section, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val fg by animateColorAsState(if (on) c.primary else c.onSurface.copy(alpha = 0.82f), label = "ink")
+    val fg by animateColorAsState(if (on) c.onPrimaryContainer else c.onSurface, label = "ink")
     val k by animateFloatAsState(if (on) 1.08f else 1f, spring(0.5f, 500f), label = "grow")
     Column(modifier.clip(GlassShape.capsule).selectable(on, role = Role.Tab, onClick = onClick), Arrangement.Center, Alignment.CenterHorizontally) {
         Icon(if (on) s.on else s.off, null, Modifier.size(24.dp).graphicsLayer { scaleX = k; scaleY = k }, tint = fg)
@@ -424,7 +429,7 @@ private fun SideRail(current: Section?, onSelect: (Section) -> Unit) = Column(
 ) {
     Image(painterResource(R.drawable.ic_mark), null, Modifier.padding(bottom = Space.m).size(44.dp))
     for (s in Section.entries) {
-        val on by animateColorAsState(MaterialTheme.colorScheme.primary.copy(alpha = if (s != current) 0f else if (MaterialTheme.extra.dark) 0.20f else 0.12f), label = "mark")
+        val on by animateColorAsState(chosenColor().let { if (s == current) it else it.copy(alpha = 0f) }, label = "mark")
         NavItem(s, s == current, Modifier.background(on, GlassShape.card).fillMaxWidth().height(64.dp)) { onSelect(s) }
     }
 }
@@ -441,6 +446,7 @@ private fun Screens(controller: NavHostController, shell: ShellViewModel) {
         composable<SettingsRoute> { SettingsScreen(shell.ads) }
         composable<PrivacyRoute> { PrivacyScreen() }
         composable<LicencesRoute> { LicencesScreen() }
+        composable<ThemeRoute> { ThemeStudioScreen() }
         composable<LanguagesRoute> { LanguagesScreen() }
         composable<ViewerRoute> { ViewerScreen() }
         composable<JobRoute> { JobScreen(shell.ads) }

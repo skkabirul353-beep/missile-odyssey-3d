@@ -16,7 +16,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import com.pdfmaster.docs.ui.theme.BlurBehind
+import com.pdfmaster.docs.ui.theme.canBlurBehind
 import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassLevel
+import com.pdfmaster.docs.ui.theme.LocalGlass
+import com.pdfmaster.docs.ui.theme.chosenColor
 import com.pdfmaster.docs.ui.theme.GlassShape
 import com.pdfmaster.docs.ui.theme.backdrop
 import com.pdfmaster.docs.ui.theme.glass
@@ -186,7 +191,7 @@ fun ActionIcon(icon: ImageVector, label: String, onClick: () -> Unit, enabled: B
     IconButton(
         onClick = onClick, enabled = enabled,
         modifier = Modifier.size(Space.touch).then(
-            if (selected) Modifier.padding(3.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer) else Modifier,
+            if (selected) Modifier.padding(3.dp).clip(CircleShape).background(chosenColor()) else Modifier,
         ).semantics { if (selected) stateDescription = "Selected" },
     ) {
         Icon(
@@ -212,7 +217,7 @@ fun LabeledAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled
         selected -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val on by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, tween(180), label = "selected")
+    val on by animateColorAsState(chosenColor().let { if (selected) it else it.copy(alpha = 0f) }, tween(180), label = "selected")
     val lift by animateFloatAsState(if (selected) 1.08f else 1f, spring(0.55f, 600f), label = "lift")
     Column(
         modifier
@@ -249,12 +254,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** The fill of main buttons and chosen options. */
+/** The fill of main buttons. */
 @Composable
-fun Modifier.brandFill(shape: Shape): Modifier {
-    val x = MaterialTheme.extra
-    return background(Brush.verticalGradient(listOf(x.actionStart, x.actionEnd)), shape).border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.06f))), shape)
-}
+fun Modifier.brandFill(shape: Shape): Modifier = glass(shape, Glass.HIGHLIGHT)
 
 /** Centers forms and lists in a comfortable width on tablets. */
 fun Modifier.formWidth() = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = Space.column).fillMaxWidth()
@@ -264,7 +266,7 @@ fun Modifier.formWidth() = fillMaxWidth().wrapContentWidth(Alignment.CenterHoriz
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onTint: Boolean = false) {
     val source = remember { MutableInteractionSource() }
     Button(
-        onClick, modifier.heightIn(min = if (onTint) 52.dp else Space.touch).pressScale(source).glass(GlassShape.capsule, wash = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.10f else 0f)), enabled = enabled, shape = GlassShape.capsule,
+        onClick, modifier.heightIn(min = if (onTint) 52.dp else Space.touch).pressScale(source).glass(GlassShape.capsule, wash = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.07f else 0f)), enabled = enabled, shape = GlassShape.capsule,
         colors = ButtonDefaults.buttonColors(Color.Transparent, MaterialTheme.colorScheme.onPrimaryContainer, Color.Transparent), interactionSource = source,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
     ) {
@@ -353,9 +355,9 @@ fun <T> ChoiceRow(options: List<T>, selected: T?, label: (T) -> String, onSelect
 @Composable
 fun ChoiceChip(text: String, selected: Boolean, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val fg = if (selected) c.onPrimary else if (enabled) c.onSurface else c.onSurface.copy(alpha = .4f)
+    val fg = if (selected) c.onPrimaryContainer else if (enabled) c.onSurface else c.onSurface.copy(alpha = .4f)
     Row(
-        Modifier.heightIn(min = 44.dp).then(if (selected) Modifier.brandFill(GlassShape.chip) else Modifier.glass(GlassShape.chip, Glass.INSET)).clip(GlassShape.chip)
+        Modifier.heightIn(min = 44.dp).glass(GlassShape.chip, if (selected) Glass.TINT else Glass.INSET).clip(GlassShape.chip)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -474,21 +476,28 @@ fun ErrorState(message: UserMessage, modifier: Modifier = Modifier, action: @Com
     }
 }
 
+/** What a dialog or sheet is made of: clearer where the phone blurs the page behind it, and dense where it can't. */
+@Composable
+private fun dense(blurred: Boolean = canBlurBehind()): Color {
+    if (LocalGlass.current == GlassLevel.SOLID) return MaterialTheme.colorScheme.surfaceContainerLow
+    return MaterialTheme.extra.glass.float.top.copy(alpha = if (!blurred) 0.985f else if (MaterialTheme.extra.dark) 0.86f else 0.82f)
+}
+
 /** Dialogs stand on dense glass, because what they say matters more than what is behind them. */
 @Composable
 fun GlassDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, dismissButton: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null) =
-    AlertDialog(onDismissRequest, confirmButton, Modifier.border(1.dp, MaterialTheme.extra.glass.float.let { Brush.verticalGradient(listOf(it.lit, it.mid)) }, MaterialTheme.shapes.extraLarge), dismissButton, title = title, text = text, containerColor = MaterialTheme.extra.glass.float.top.copy(alpha = 0.99f), tonalElevation = 0.dp)
+    AlertDialog(onDismissRequest, { BlurBehind(); confirmButton() }, Modifier.border(1.dp, MaterialTheme.extra.glass.float.let { Brush.verticalGradient(listOf(it.lit, it.mid)) }, MaterialTheme.shapes.extraLarge), dismissButton, title = title, text = text, containerColor = dense(), tonalElevation = 0.dp)
 
 @Composable
 fun GlassMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = DropdownMenu(
-    expanded, onDismiss, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.extra.glass.float.top, tonalElevation = 0.dp, shadowElevation = 10.dp,
+    expanded, onDismiss, shape = MaterialTheme.shapes.medium, containerColor = dense(false), tonalElevation = 0.dp, shadowElevation = 6.dp,
     border = BorderStroke(1.dp, MaterialTheme.extra.glass.float.shade), content = content,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlassSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    ModalBottomSheet(onDismiss, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), containerColor = MaterialTheme.extra.glass.float.top, tonalElevation = 0.dp, content = content)
+    ModalBottomSheet(onDismiss, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), containerColor = dense(), tonalElevation = 0.dp) { BlurBehind(); content() }
 
 @Composable
 fun MessageDialog(message: UserMessage, onDismiss: () -> Unit) {
@@ -585,7 +594,7 @@ fun FoldSection(title: String, initiallyOpen: Boolean = false, content: @Composa
 fun ToggleChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.heightIn(min = 44.dp).then(if (on) Modifier.background(c.primaryContainer, GlassShape.chip) else Modifier.glass(GlassShape.chip, Glass.INSET)).clip(GlassShape.chip).toggleable(on, role = Role.Checkbox, onValueChange = onChange).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.heightIn(min = 44.dp).glass(GlassShape.chip, if (on) Glass.TINT else Glass.INSET).clip(GlassShape.chip).toggleable(on, role = Role.Checkbox, onValueChange = onChange).padding(horizontal = 14.dp, vertical = 10.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
         if (on) Icon(Ic.Check, null, Modifier.size(18.dp), tint = c.onPrimaryContainer)

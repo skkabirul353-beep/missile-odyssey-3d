@@ -76,34 +76,20 @@ enum class GlassLevel {
 
 val LocalGlass = staticCompositionLocalOf { GlassLevel.SIMPLE }
 
-/** One kind of glass: its body from top to bottom, and its rim from the lit to the shaded corner. */
+/**
+ * One kind of glass. Its body runs from a [sheen] in the lit corner over [top] to [bottom], its rim from [lit] over [mid] to
+ * the shaded corner.
+ */
 @Immutable
-data class GlassTint(val top: Color, val bottom: Color, val lit: Color, val mid: Color, val shade: Color, val shadow: Color)
+data class GlassTint(val sheen: Color, val top: Color, val bottom: Color, val lit: Color, val mid: Color, val shade: Color, val shadow: Color)
 
 /** [card] lies on the backdrop, [float] hovers over content without blur, [blurred] hovers with blur, [inset] is pressed into another glass. */
 @Immutable
-data class GlassColors(val card: GlassTint, val float: GlassTint, val blurred: GlassTint, val inset: GlassTint, val sheet: Color, val base: Color, val baseEnd: Color, val glows: List<Glow>)
+data class GlassColors(val card: GlassTint, val float: GlassTint, val blurred: GlassTint, val inset: GlassTint, val sheet: Color, val base: Color, val middle: Color, val baseEnd: Color, val glows: List<Glow>)
 
 /** A soft light in the backdrop, in fractions of the window. */
 @Immutable
 data class Glow(val color: Color, val x: Float, val y: Float, val r: Float)
-
-internal val LightGlass = GlassColors(
-    card = GlassTint(Color(0xE6FFFFFF), Color(0xB8FFFFFF), Color.White, Color(0xCCFFFFFF), Color(0x66B4C4DE), Color(0x1F1B3A75)),
-    float = GlassTint(Color(0xFAFFFFFF), Color(0xF2F5F8FE), Color.White, Color(0xFFFFFFFF), Color(0x80B4C4DE), Color(0x33142A55)),
-    blurred = GlassTint(Color(0xD1FFFFFF), Color(0xBDF6F9FF), Color.White, Color(0x99FFFFFF), Color(0x80B9C8E0), Color(0x33142A55)),
-    inset = GlassTint(Color(0x9EE3EAF6), Color(0x8CE9EFF9), Color(0x80C9D5E8), Color(0x59CFDAEB), Color(0xB3FFFFFF), Color.Transparent),
-    sheet = Color(0xDBFFFFFF), base = Color(0xFFF7F9FD), baseEnd = Color(0xFFE9EEF7),
-    glows = listOf(Glow(Color(0x8CBFD6FF), 0.95f, 0.02f, 0.75f), Glow(Color(0x66D9D2FF), -0.1f, 0.38f, 0.7f), Glow(Color(0x66BFE6F2), 1.05f, 0.72f, 0.7f), Glow(Color(0x40FFE1CC), 0.1f, 1.02f, 0.6f)),
-)
-internal val DarkGlass = GlassColors(
-    card = GlassTint(Color(0x2E9DB4E0), Color(0x1A8AA3D4), Color(0x52D6E4FF), Color(0x1FC4D6FA), Color(0x147F9BD1), Color(0x52000000)),
-    float = GlassTint(Color(0xF7253453), Color(0xF7192540), Color(0x66DCE8FF), Color(0x24C4D6FA), Color(0x339DB4E0), Color(0x80000000)),
-    blurred = GlassTint(Color(0xD6243352), Color(0xD6172239), Color(0x66DCE8FF), Color(0x24C4D6FA), Color(0x339DB4E0), Color(0x80000000)),
-    inset = GlassTint(Color(0x1F9DB4E0), Color(0x2E9DB4E0), Color(0x1F9DB4E0), Color(0x2E9DB4E0), Color(0x4D9DB4E0), Color.Transparent),
-    sheet = Color(0xE6172239), base = Color(0xFF0D1526), baseEnd = Color(0xFF080E1B),
-    glows = listOf(Glow(Color(0x8F1C458F), 0.95f, 0.0f, 0.75f), Glow(Color(0x66372C74), -0.1f, 0.42f, 0.7f), Glow(Color(0x57104C5E), 1.05f, 0.8f, 0.7f)),
-)
 
 /** Reads what the device can do; follows battery saver while the app is open. */
 @Composable
@@ -129,7 +115,7 @@ private fun paintBackdrop(g: GlassColors): ImageBitmap {
     val b = ImageBitmap(w, h)
     val s = androidx.compose.ui.graphics.drawscope.CanvasDrawScope()
     s.draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat())) {
-        drawRect(Brush.verticalGradient(listOf(g.base, g.baseEnd)))
+        drawRect(Brush.verticalGradient(listOf(g.base, g.middle, g.baseEnd)))
         for (l in g.glows) drawRect(Brush.radialGradient(0f to l.color, 0.5f to l.color.copy(alpha = l.color.alpha * 0.38f), 1f to l.color.copy(alpha = 0f), center = Offset(l.x * w, l.y * h), radius = l.r * h * 0.62f))
     }
     return b
@@ -140,12 +126,13 @@ internal val LocalBackdrop = staticCompositionLocalOf<ImageBitmap?> { null }
 @Composable
 internal fun rememberBackdrop(g: GlassColors, level: GlassLevel): ImageBitmap? = remember(g, level) { if (level == GlassLevel.SOLID) null else paintBackdrop(g) }
 
-/** Fills a screen with the backdrop. It hangs still in the window while screens slide over it. */
+/** Fills a screen with the backdrop. It hangs still in the window while screens slide over it. With [whole] all of it is shown in this one part. */
 @Composable
-fun Modifier.backdrop(): Modifier {
+fun Modifier.backdrop(whole: Boolean = false): Modifier {
     val picture = LocalBackdrop.current
     val plain = MaterialTheme.colorScheme.background
     if (picture == null) return drawBehind { drawRect(plain) }
+    if (whole) return drawBehind { within { drawImage(picture, IntOffset.Zero, IntSize(picture.width, picture.height), IntOffset.Zero, IntSize(size.width.roundToInt() + 1, size.height.roundToInt() + 1)) } }
     val window = LocalWindowInfo.current.containerSize
     val at = remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { at.value = it.positionInRoot() }.drawBehind {
@@ -161,22 +148,36 @@ private inline fun DrawScope.within(block: DrawScope.() -> Unit) { drawContext.c
 
 // -------------------------------------------------------------------- glass
 
-enum class Glass { CARD, FLOAT, INSET }
+/** The kinds of glass. What a part is for decides which one it is made of. */
+enum class Glass {
+    /** Cards and panels on the backdrop: clear, with a fine shadow. */
+    CARD,
+    /** Bars, menus and counters above other content: denser and higher. */
+    FLOAT,
+    /** Chips, fields and rails pressed into another glass. */
+    INSET,
+    /** Chosen parts: clear glass in the accent of the theme. */
+    TINT,
+    /** The one main action: strong color, light on its upper edge and a shadow in its own color. */
+    HIGHLIGHT,
+}
 
 /** A body of glass behind the content: translucent from top to bottom, a rim that catches light at the top left, and a soft shadow. */
 @Composable
 fun Modifier.glass(shape: Shape, kind: Glass = Glass.CARD, wash: Color = Color.Unspecified, scene: GlassScene? = null): Modifier {
     val g = MaterialTheme.extra.glass
     val c = MaterialTheme.colorScheme
-    if (LocalGlass.current == GlassLevel.SOLID) {
-        val fill = if (kind == Glass.INSET) c.surfaceContainerHigh else c.surfaceContainerLow
+    val x = MaterialTheme.extra
+    val solid = LocalGlass.current == GlassLevel.SOLID
+    if (solid && kind != Glass.HIGHLIGHT) {
+        val fill = when (kind) { Glass.INSET -> c.surfaceContainerHigh; Glass.TINT -> c.primaryContainer; else -> c.surfaceContainerLow }
         return drawWithCache {
             val o = shape.createOutline(size, layoutDirection, this)
             onDrawBehind {
                 if (size.minDimension <= 0f) return@onDrawBehind
                 drawOutline(o, fill)
                 if (wash != Color.Unspecified) drawOutline(o, wash)
-                if (kind != Glass.INSET) rim(o, SolidRim(c.outlineVariant))
+                if (kind != Glass.INSET) rim(o, SolidRim(if (kind == Glass.TINT) c.primary else c.outlineVariant))
             }
         }
     }
@@ -186,12 +187,19 @@ fun Modifier.glass(shape: Shape, kind: Glass = Glass.CARD, wash: Color = Color.U
     return base.drawWithCache {
         val o = shape.createOutline(size, layoutDirection, this)
         val path = Path().apply { addOutline(o) }
-        val tint = when (kind) { Glass.CARD -> g.card; Glass.FLOAT -> g.float; Glass.INSET -> g.inset }
+        val tint = when (kind) {
+            Glass.CARD -> g.card
+            Glass.FLOAT -> g.float
+            Glass.INSET -> g.inset
+            Glass.TINT -> GlassTint(x.chosen.copy(alpha = x.chosen.alpha * 1.25f), x.chosen, x.chosen.copy(alpha = x.chosen.alpha * 0.8f), c.primary.copy(alpha = 0.62f), c.primary.copy(alpha = 0.34f), c.primary.copy(alpha = 0.22f), Color.Transparent)
+            Glass.HIGHLIGHT -> GlassTint(x.actionStart, x.actionStart, x.actionEnd, Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f), x.actionEnd.copy(alpha = if (x.dark) 0.20f else 0.32f))
+        }
         val rimBrush = rimOf(tint)
-        val body = Brush.verticalGradient(listOf(tint.top, tint.bottom))
-        val through = Brush.verticalGradient(listOf(g.blurred.top, g.blurred.bottom))
-        val shadow = if (kind == Glass.INSET || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) null else shadowOf(tint.shadow, if (kind == Glass.FLOAT) 18.dp else 9.dp)
-        val drop = (if (kind == Glass.FLOAT) 8.dp else 3.dp).toPx()
+        val body = if (kind == Glass.HIGHLIGHT) Brush.verticalGradient(listOf(tint.top, tint.bottom)) else bodyOf(tint)
+        val through = bodyOf(g.blurred)
+        val high = kind == Glass.FLOAT || kind == Glass.HIGHLIGHT
+        val shadow = if (solid || tint.shadow.alpha == 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) null else shadowOf(tint.shadow, if (kind == Glass.FLOAT) 20.dp else if (high) 12.dp else 10.dp)
+        val drop = (if (high) 6.dp else 3.dp).toPx()
         onDrawBehind {
             if (size.minDimension <= 0f) return@onDrawBehind
             if (shadow != null) clipPath(path, ClipOp.Difference) { drawIntoCanvas { k -> k.save(); k.translate(0f, drop); k.nativeCanvas.drawPath(path.asAndroidPath(), shadow); k.restore() } }
@@ -205,13 +213,25 @@ fun Modifier.glass(shape: Shape, kind: Glass = Glass.CARD, wash: Color = Color.U
     }
 }
 
+/** What marks a chosen part that changes its color gradually. */
+@Composable
+fun chosenColor(): Color = if (LocalGlass.current == GlassLevel.SOLID) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.extra.chosen
+
+/** A quiet tile below thumbnails. */
+@Composable
+fun tileColor(): Color = if (LocalGlass.current == GlassLevel.SOLID) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.extra.glass.card.top
+
+/** Light enters at the upper left and thins out on its way through. */
+private fun CacheDrawScope.bodyOf(t: GlassTint) =
+    Brush.linearGradient(0f to t.sheen, 0.42f to t.top, 1f to t.bottom, start = Offset.Zero, end = Offset(minOf(size.width, size.height * 1.8f), size.height))
+
 private fun SolidRim(c: Color) = Brush.verticalGradient(listOf(c, c))
 
 private fun CacheDrawScope.rimOf(t: GlassTint) =
     Brush.linearGradient(0f to t.lit, 0.4f to t.mid, 0.75f to t.shade, 1f to t.lit.copy(alpha = t.lit.alpha * 0.7f), start = Offset.Zero, end = Offset(size.width, size.height))
 
 private fun DrawScope.rim(o: Outline, brush: Brush) {
-    val w = 1.dp.toPx()
+    val w = 0.9f.dp.toPx().coerceAtLeast(1f)
     // Drawn just inside the edge, so that neighbours never cut it.
     when (o) {
         is Outline.Rounded -> {

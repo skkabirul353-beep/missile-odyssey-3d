@@ -1,5 +1,13 @@
 package com.pdfmaster.docs.ui.settings
 
+import com.pdfmaster.docs.ui.theme.glass
+import com.pdfmaster.docs.ui.theme.backdrop
+import com.pdfmaster.docs.ui.theme.PdfMasterTheme
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.components.brandFill
+import com.pdfmaster.docs.ui.ThemeRoute
+import com.pdfmaster.docs.data.Look
 import com.pdfmaster.docs.ui.theme.Accent
 import com.pdfmaster.docs.ui.components.LocalDock
 import com.pdfmaster.docs.ui.components.ToggleRow
@@ -102,7 +110,7 @@ class SettingsViewModel @Inject constructor(
     private val documents: DocumentRepository,
     private val storage: Storage,
 ) : ViewModel() {
-    val theme = settings.theme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+    val look = settings.look.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Look())
     var installed by mutableStateOf<List<String>>(emptyList())
         private set
     var message by mutableStateOf<UserMessage?>(null)
@@ -111,7 +119,6 @@ class SettingsViewModel @Inject constructor(
 
     init { viewModelScope.launch { installed = withContext(Dispatchers.IO) { languages.installed() } } }
 
-    val solid = settings.solidSurfaces.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     fun setSolid(on: Boolean) { viewModelScope.launch { settings.setSolidSurfaces(on) } }
     val paper = settings.defaultPaper.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val unit = settings.defaultUnit.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -165,29 +172,26 @@ private fun Link(icon: ImageVector, title: String, body: String, accent: Accent 
         Icon(Ic.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-/** A small picture of the app in one of its looks. */
+/** A small picture of the app with the light or dark side of the color theme in use. */
 @Composable
-private fun ThemeCard(mode: ThemeMode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ThemeCard(look: Look, mode: ThemeMode, modifier: Modifier, onClick: () -> Unit) {
     val (name, icon) = when (mode) { ThemeMode.SYSTEM -> "Automatic" to Ic.Auto; ThemeMode.LIGHT -> "Light" to Ic.Sun; ThemeMode.DARK -> "Dark" to Ic.Moon }
     val c = MaterialTheme.colorScheme
+    val selected = mode == look.mode
     Column(
-        modifier.clip(MaterialTheme.shapes.medium).border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.outlineVariant, MaterialTheme.shapes.medium)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick).padding(Space.s), Arrangement.spacedBy(Space.s), Alignment.CenterHorizontally,
+        modifier.glass(GlassShape.card, if (selected) Glass.TINT else Glass.INSET).clip(GlassShape.card).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(Space.s), Arrangement.spacedBy(Space.s), Alignment.CenterHorizontally,
     ) {
-        val light = listOf(Color(0xFFF6F8FC), Color.White, Color(0xFF1349B0))
-        val dark = listOf(Color(0xFF0C1424), Color(0xFF1E2D49), Color(0xFF93BEFF))
-        Row(Modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.small).border(1.dp, c.outlineVariant, MaterialTheme.shapes.small)) {
-            for (p in when (mode) { ThemeMode.SYSTEM -> listOf(light, dark); ThemeMode.LIGHT -> listOf(light); ThemeMode.DARK -> listOf(dark) }) Column(
-                Modifier.weight(1f).fillMaxHeight().background(p[0]).padding(Space.s), Arrangement.spacedBy(5.dp),
-            ) {
-                Box(Modifier.fillMaxWidth().height(14.dp).background(p[2], RoundedCornerShape(4.dp)))
-                Box(Modifier.fillMaxWidth().height(9.dp).background(p[1], RoundedCornerShape(3.dp)))
-                Box(Modifier.fillMaxWidth(0.6f).height(9.dp).background(p[1], RoundedCornerShape(3.dp)))
+        Row(Modifier.fillMaxWidth().height(64.dp).clip(GlassShape.chip)) {
+            for (dark in when (mode) { ThemeMode.SYSTEM -> listOf(false, true); ThemeMode.LIGHT -> listOf(false); ThemeMode.DARK -> listOf(true) }) PdfMasterTheme(look, dark) {
+                Column(Modifier.weight(1f).fillMaxHeight().backdrop(whole = true).padding(7.dp), Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.fillMaxWidth().height(14.dp).brandFill(RoundedCornerShape(5.dp)))
+                    Box(Modifier.fillMaxWidth().weight(1f).glass(RoundedCornerShape(6.dp)))
+                }
             }
         }
         Row(Modifier.padding(bottom = 2.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(16.dp), tint = if (selected) c.primary else c.onSurfaceVariant)
-            Text(name, style = MaterialTheme.typography.labelMedium, color = if (selected) c.primary else c.onSurface, maxLines = 1)
+            Icon(icon, null, Modifier.size(16.dp), tint = if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
+            Text(name, style = MaterialTheme.typography.labelMedium, color = if (selected) c.onPrimaryContainer else c.onSurface, maxLines = 1)
         }
     }
 }
@@ -196,8 +200,7 @@ private fun ThemeCard(mode: ThemeMode, selected: Boolean, modifier: Modifier, on
 fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     val activity = LocalActivity.current
-    val theme by vm.theme.collectAsStateWithLifecycle()
-    val solid by vm.solid.collectAsStateWithLifecycle()
+    val look by vm.look.collectAsStateWithLifecycle()
     val paper by vm.paper.collectAsStateWithLifecycle()
     val unit by vm.unit.collectAsStateWithLifecycle()
     val options by ads.optionsRequired.collectAsStateWithLifecycle()
@@ -205,10 +208,11 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
     Page("Settings", null) {
         item {
             SettingsCard("Appearance") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (m in ThemeMode.entries) ThemeCard(m, m == theme, Modifier.weight(1f)) { vm.setTheme(m) } }
-                ToggleRow("Reduce transparency", solid, vm::setSolid, "Solid surfaces without blur, for easier reading")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (m in ThemeMode.entries) ThemeCard(look, m, Modifier.weight(1f)) { vm.setTheme(m) } }
+                ToggleRow("Reduce transparency", look.solid, vm::setSolid, "Solid surfaces without blur, for easier reading")
             }
         }
+        item { Panel { Link(Ic.Palette, "Theme Studio", "${look.theme.title} · colors, background and glass", MaterialTheme.extra.create) { nav.open(ThemeRoute) } } }
         item {
             val region = Region(LocalConfiguration.current.locales[0].country)
             SettingsCard("Default PDF settings") {
