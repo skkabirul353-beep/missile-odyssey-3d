@@ -45,6 +45,23 @@ Circle, Line, FreeText and Text. Each gets its own drawn appearance, so other vi
   remark, and missing ones are deleted.
 * Signatures and pictures are always drawn into the page. A switch does the same for everything else.
 
+## Links
+
+Pdfium finds links and written addresses on the visible pages. For links that aren't addresses, `LinkReader.kt` reads the exact place and
+kind of action with PDFBox, once for each document. `SafeLinks` in `core/domain` decides which addresses may leave the app; everything
+else becomes a `LinkTarget.Blocked` with its reason. Only `LinkDialog` starts another app.
+
+## Forms
+
+`FormOps.kt` reads AcroForm fields into plain `FormField` descriptions and writes values back. `FormRules` holds the rules both the screen
+and the engine apply. PDFBox draws a value when the form's own font has the letters; otherwise Android's text system does, embedded as
+vectors. The screen shows the file that the engine really writes, not a drawing of its own. Flattening uses the same `Flattener` as annotations.
+
+## Printing
+
+`PagesAdapter` in `Printing.kt` answers Android's print window. Each time the paper changes, the engine lays the pages out on sheets of that
+size (`PrintPlanner`, `SheetOps.print`) as vectors. Everything about the printer stays in Android's window.
+
 ## Storage
 
 | What | Where |

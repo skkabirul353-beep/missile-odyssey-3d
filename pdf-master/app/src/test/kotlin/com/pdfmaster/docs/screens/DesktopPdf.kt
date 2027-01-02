@@ -53,6 +53,7 @@ class DesktopPdf {
     }
 
     @Implementation fun plainText(page: Int): String = run("pdftotext", "-upw", password, "-f", "${page + 1}", "-l", "${page + 1}", file.path, "-")
+    @Implementation fun characters(page: Int): String = plainText(page)
     @Implementation fun text(page: Int): PageText = plainText(page).let { PageText(it, arrayOfNulls(it.length)) }
     @Implementation fun outline(): List<OutlineEntry> = List(3) { OutlineEntry("Chapter ${it + 1}", it, 0) }.take(getPageCount())
     @Implementation fun links(page: Int): List<PageLink> = File.createTempFile("links", "").let { t -> t.delete(); try { DocumentInspector(ApplicationProvider.getApplicationContext()).links(file, t)[page].orEmpty() } finally { t.deleteRecursively() } }

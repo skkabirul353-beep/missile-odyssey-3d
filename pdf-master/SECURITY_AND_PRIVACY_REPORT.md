@@ -35,6 +35,9 @@ No storage, photo, location, contacts or microphone permission. Files are chosen
 | Sharing | A FileProvider that exposes only the result folder and a share folder, with temporary read permission |
 | Files from other apps | Only `content://` links are accepted, so another app cannot point PDF Master at its own private files |
 | Broken or hostile PDFs | Parsed only by PDFium and PDFBox inside the app's sandbox. No external commands. PDF JavaScript never runs |
+| Links in documents | Nothing opens by itself. Only web, email and phone addresses can leave the app, after a question that names the real host or recipient. Disguised addresses carry a warning. Scripts, programs, other files, form submission and every other scheme are refused |
+| Forms | Scripts never run and nothing is submitted. At most 5,000 fields and 2,000 choices for each are read. Every value is checked against the rules of the field |
+| Printing | Goes through Android's print service. The pages for it lie in the private cache and are deleted when the print window is done. Documents whose author forbids printing need the owner password |
 | Passwords | In memory only, never written to disk or logs |
 | Copies of protected documents | Every PDF made from a protected document is encrypted again with the same password and restrictions. If the password is no longer known, the job fails instead of writing an open copy. Pictures and text files can't be protected, and the app says so before saving |
 | Unfinished projects | Keep protected documents in their protected form. Decrypted working copies lie in the private cache and are removed at the next start |

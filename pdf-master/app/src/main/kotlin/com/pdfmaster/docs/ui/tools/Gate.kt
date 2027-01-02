@@ -113,7 +113,7 @@ fun DocGate(vm: ToolViewModel, need: (DocumentPermissions) -> Boolean = { true }
             }
             PasswordDialog(
                 if (g.owner) "Owner password required" else "Enter password",
-                if (g.owner) "The author restricted this kind of change. Enter the owner password to continue." else "“${g.name}” is protected. The password stays on this device and isn’t stored.",
+                if (g.owner) "The author of this document doesn’t allow this to everyone. Enter the owner password to continue." else "“${g.name}” is protected. The password stays on this device and isn’t stored.",
                 g.error, { vm.open(g.docId, it) }, vm::changeDocument,
             )
         }

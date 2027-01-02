@@ -27,6 +27,9 @@ Nothing was tried on a real device yet.
 | Images to PDF, Scan, ID cards | small phone, tablet | – | Phone | picturesBecomeAPdf, scansWithTheCamera, laysOutIdCards |
 | Crop, Grayscale, Blank PDF | small phone, tablet | – | Crop, result of Grayscale: phone | cropsGraysAndCreatesBlankPages, cropsAPicture |
 | OCR, Searchable PDF | small phone, tablet | – | Phone | readsEnglishFromAScan, makesAScanSearchable |
+| Fill Form | small phone, tablet | – | Phone | fillsAForm, makesAnswersPermanent, explainsFormsItCannotFill |
+| Print PDF, before Android's window | small phone, tablet | – | Phone | printsWithTheAndroidWindow, printingRespectsTheAuthor |
+| Questions before a link opens | – | – | – | linksAskBeforeTheyLeaveTheApp, unsafeLinksAreRefused |
 | Protect, Unlock | small phone, tablet | – | Phone | protectsAndUnlocks |
 | Repair, Metadata, Properties, Batch | small phone, tablet | – | Repair, Batch: phone | repairsADamagedFile, editsDocumentProperties, batchWorksOnSeveralFiles |
 | Result | all four | – | Phone, before and after view | savesAndSharesTheResult |

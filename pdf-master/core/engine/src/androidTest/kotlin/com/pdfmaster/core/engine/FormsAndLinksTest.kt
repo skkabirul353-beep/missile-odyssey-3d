@@ -52,14 +52,14 @@ class FormsAndLinksTest {
     private fun <T> box(f: File, b: (PDDocument) -> T): T = PDDocument.load(f).use(b)
 
     /** Share of pixels inside [r] that are clearly darker than the field's light background. */
-    private fun ink(f: File, page: Int, r: RectPt): Int = view(f) { v ->
-        val b = v.renderPage(page, 1190)
-        val k = 1190 / v.pageSizes[page].width
+    private fun ink(f: File, page: Int, r: RectPt): Int {
+        val (w, px) = pictures.getOrPut("$f $page") { view(f) { v -> v.renderPage(page, 1190).let { b -> b.width to IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height); b.recycle() } } } }
+        val k = w / 595.276f
         var n = 0
-        for (y in ((r.top + 2) * k).toInt() until ((r.bottom - 2) * k).toInt()) for (x in ((r.left + 2) * k).toInt() until ((r.right - 2) * k).toInt()) if (Color.luminance(b.getPixel(x, y)) < 0.45f) n++
-        b.recycle()
-        n
+        for (y in ((r.top + 2) * k).toInt() until ((r.bottom - 2) * k).toInt()) for (x in ((r.left + 2) * k).toInt() until ((r.right - 2) * k).toInt()) if (Color.luminance(px[y * w + x]) < 0.45f) n++
+        return n
     }
+    private val pictures = HashMap<String, Pair<Int, IntArray>>()
     private fun refused(n: String, values: Map<String, List<String>>) = try {
         fill(n, values)
         fail("accepted $values")

@@ -12,7 +12,9 @@ Files you create are kept in the app's private storage until you delete them. De
 
 Passwords are kept in memory only while they are needed and are never saved. Unfinished projects keep protected documents in their protected form, so they ask for the password again after the app was closed.
 
-A document leaves the app only when you share it, open it in another app or save a copy.
+A document leaves the app only when you share it, open it in another app, print it or save a copy. Printing hands the pages to Android's print service and the printer or print app you choose there.
+
+Links in a document are opened only after you confirm the address. Your browser, email or phone app then takes over, and the website can see your visit as usual.
 
 # Permissions
 

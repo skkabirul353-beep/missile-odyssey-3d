@@ -1,6 +1,6 @@
 # PDF Master: feature implementation roadmap
 
-Date: 2 January 2027. Status: **Phase 1 built and tested on emulators; Phase 2 waits for approval.**
+Date: 2 January 2027. Status: **Phases 1 and 2 built and tested on emulators; Phase 3 waits for approval.**
 The tables in section 1 describe the app before Phase 1. What changed since is in [CHANGELOG.md](CHANGELOG.md), the current state of every
 feature in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 
@@ -82,7 +82,7 @@ Size: S small, M medium, L large. Every phase ends with a build, all tests, upda
 | Phase | Content | Size |
 |---|---|---|
 | **1 Complete existing features** | 1a: the four errors above and the Bouncy Castle update. 1b: tests for everything marked “Check”, corrections where they fail. 1c: annotations saved as real PDF annotations that can be opened again | L |
-| **2 Forms, print, links** | In the order links, print, forms | L |
+| **2 Forms, print, links** | In the order links, print, forms. Built; see [CHANGELOG.md](CHANGELOG.md) | L |
 | **3 Certificate signatures** | Saving without rewriting, signing, checking, certificate details | L |
 | **4 Clean and extract** | Blank pages, images, attachments, redaction | M to L |
 | **5 Compare** | Text, pictures, page order, report as PDF | M |
@@ -119,7 +119,7 @@ touch, printing and ads in particular.
 
 ## 5. Needed from the owner
 
-- Approval of Phase 2.
+- Approval of Phase 3.
 - A try on a real phone.
 - Before release: AdMob IDs and consent form, a public address for the privacy policy, a support contact, a signing key, confirmation of the
   app ID `com.pdfmaster.docs`.

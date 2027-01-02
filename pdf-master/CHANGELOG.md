@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Phase 2: links, printing and forms (2 January 2027)
+
+* Links in the viewer work. Links to pages jump there, with a way back. Websites, email addresses and phone numbers show where they lead
+  and ask first. Addresses that are only written on the page work too. Links that would start scripts, programs or other files are
+  refused, with the reason.
+* New tool “Print PDF”, also in the viewer and in the menu of a file. Android's own print window offers printers, copies, pages, paper,
+  orientation, color and a preview. Pages are laid out on the paper chosen there and stay sharp, fitted or in true size.
+* New tool “Fill Form”: text fields, check boxes, radio buttons, dropdowns and lists. Tap a field on the page or in the list; the page
+  shows the real result. The form stays fillable, or its answers become a permanent part of the page.
+* Answers in other alphabets are drawn with the fonts of the device when the form's own font lacks the letters.
+* XFA forms are recognized and explained. They can't be filled in.
+* Fields that come without a picture of their value also appear in pages-per-sheet and booklet output.
+* After a jump the page counter names the chosen page, also when it is a short last page. Before, it could name the one above.
+
 ### Phase 1: existing features completed (2 January 2027)
 
 * **Fixed: a copy of a password-protected PDF lost its password without a word.** Every new PDF now keeps the password and the

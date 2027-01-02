@@ -12,12 +12,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.test.espresso.intent.Intents.getIntents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pdfmaster.core.domain.JobContext
+import com.pdfmaster.core.domain.JobSpec
+import com.pdfmaster.core.domain.PermissionSettings
 import com.pdfmaster.core.domain.PrintScale
+import com.pdfmaster.core.domain.Secrets
 import com.pdfmaster.core.domain.SizePt
+import com.pdfmaster.core.domain.SourceFile
 import com.pdfmaster.core.engine.DocumentInspector
 import com.pdfmaster.core.engine.EngineProcessor
 import com.pdfmaster.core.engine.OcrLanguages
@@ -47,11 +53,11 @@ class LinksFormsPrintTest : AppTestBase() {
     private fun follow(label: String) { ui.runOnIdle { actions().first { label in it.label }.action() } }
     private fun view(asset: String) { val d = seed(asset); launch(); ui.waitUntilAtLeastOneExists(hasText("Files"), 120_000); ui.onAllNodes(hasText("Files") and hasClickAction()).onFirst().performClick(); tap(d.name); read() }
 
-    /** Touches a place of the first page, given in points, right after the document opened. */
+    /** Touches a place of the first page, given in points, right after the document opened. The last page lies on its side and is the widest. */
     private fun touch(x: Float, y: Float) {
         var inset = 0
         scenario!!.onActivity { a -> inset = a.window.decorView.rootWindowInsets?.let { androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(it).getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top } ?: 0 }
-        ui.onNodeWithTag("viewer").performTouchInput { val k = width / 595.276f; click(Offset(x * k, inset + 62.dp.toPx() + y * k)) }
+        ui.onNodeWithTag("viewer").performTouchInput { val k = width / 841.89f; click(Offset((x + (841.89f - 595.276f) / 2) * k, inset + 62.dp.toPx() + (y + 8) * k)) }
     }
 
     @Test fun linksAskBeforeTheyLeaveTheApp() {
@@ -198,6 +204,7 @@ class LinksFormsPrintTest : AppTestBase() {
 
     @Test fun laysPagesOutForThePrinter() {
         val doc = seed("mixed.pdf")
+        launch()
         val file = File(doc.path ?: File(parts.storage.work, "${doc.id}.pdf").path)
         val sizes = PdfRenderSession.open(app, file).use { it.pageSizes }
         val temp = parts.storage.tempDir()
@@ -225,12 +232,18 @@ class LinksFormsPrintTest : AppTestBase() {
     }
 
     private fun java.util.concurrent.CompletableFuture<String>.done(): String {
-        ui.waitUntil("the pages to be written", 60_000) { isDone }
+        ui.waitUntil("the pages to be written", 60_000) { ui.waitForIdle(); isDone }
         return get(1, TimeUnit.SECONDS)
     }
 
     @Test fun printingRespectsTheAuthor() {
-        val doc = seed("restricted.pdf")
+        assumeFalse("Dialogs with a text field never come to rest on a development machine", onHost)
+        val open = seed("one.pdf")
+        val folder = File(parts.storage.share, "test").apply { mkdirs() }
+        val temp = parts.storage.tempDir()
+        val spec = JobSpec.Protect(SourceFile(File(open.path ?: File(parts.storage.work, "${open.id}.pdf").path).path, "one"), "", PermissionSettings(print = false, copy = true, modify = true, annotate = true), "noprint")
+        val locked = File(EngineProcessor(app, OcrLanguages(app)).run(spec, JobContext(folder, temp, temp, Secrets("", "owner"))).outputs.single().path)
+        val doc = runBlocking { parts.documents.importPdf(FileProvider.getUriForFile(app, app.packageName + ".files", locked)) }
         assertFalse(runBlocking { parts.documents.prepare(doc.id) }.permissions.print)
         launch()
         openTool(Tool.PRINT, doc)

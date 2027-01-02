@@ -42,6 +42,14 @@ Date: 2 January 2027.
 * A protected document in an unfinished project needs its password again after the app was closed.
 * Digital signatures become invalid when a document is changed, as with every editor.
 * Interactive form fields become plain page content in pages-per-sheet and booklet output.
+* Forms: scripts that calculate or check values don't run, so sums and dates must be checked by hand. Password, file and signature fields
+  can't be filled in. In the pages of a mixed form with an XFA part, that part is removed from the copy.
+* XFA forms can't be shown or filled in. The app says so.
+* Answers that the form's font can't write are drawn with an Android font, so they look slightly different. Another program draws them
+  again with its own font when the field is changed there.
+* Filling in a form makes an existing digital signature invalid in the copy. The app says so before.
+* Printing was tried with Android's print window, never with a printer. Which choices it offers depends on the printer and its print app.
+* Links: in files over 40 MB a link leads to the top of the page. Addresses written on a page work only on pages with real text, not scans.
 * Compression shrinks pictures only. Documents without large pictures hardly get smaller, and the app says so.
 * Cropping hides the cut parts; they stay inside the file. The app says so on the crop screen.
 * Grayscale puts a neutral layer over the page. The file does not get smaller, and form fields and the comments that can't be edited keep their colors.

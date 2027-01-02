@@ -178,11 +178,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Fit { WIDTH, PAGE, ACTUAL }
@@ -269,9 +271,12 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
                 .filter { it.rect.overlaps(Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())) }
         }
 
+    /** The page that was asked for, until the view moves. At the end of a document a short page never reaches the middle of the screen. */
+    private var jumped by mutableStateOf<Int?>(null)
+
     val currentPage: Int
         get() = if (size == IntSize.Zero || scale <= 0f) pendingPage else
-            indexAt(if (horizontal) (size.width / 2f - offset.x) / scale else (size.height * 0.4f - offset.y) / scale)
+            jumped ?: indexAt(if (horizontal) (size.width / 2f - offset.x) / scale else (size.height * 0.4f - offset.y) / scale)
 
     private fun clamp(o: Offset, s: Float = scale): Offset {
         val w = extent.width * s
@@ -285,6 +290,7 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
     fun pan(d: Offset): Offset {
         val before = offset
         offset = clamp(offset + d)
+        if (offset != before) jumped = null
         return offset - before
     }
 
@@ -292,6 +298,7 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         val s = (scale * factor).coerceIn(minScale(), maxScale())
         offset = clamp(center - (center - offset) * (s / scale), s)
         scale = s
+        jumped = null
     }
 
     fun goTo(page: Int, y: Float = 0f) {
@@ -301,6 +308,7 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
             if (horizontal) Offset(-(starts[p] + sizes[p].width / 2) * scale + size.width / 2f, -((maxH - sizes[p].height) / 2 + y) * scale + if (y > 0) size.height / 3f else top)
             else Offset(offset.x, -(starts[p] + y) * scale + if (y > 0) size.height / 3f else top + GAP * scale),
         )
+        jumped = p
     }
 
     /** The view as it is now, to come back to after following a link. */
@@ -312,6 +320,7 @@ class Viewport(val sizes: List<SizePt>, horizontal: Boolean) {
         return {
             val now = rect(p)
             offset = clamp(offset + Offset(-x * scale - now.left, top - y * scale - now.top))
+            jumped = p
         }
     }
 
@@ -457,7 +466,7 @@ class ViewerViewModel @Inject constructor(private val saved: SavedStateHandle, p
     suspend fun follow(page: Int, link: PageLink) {
         val r = link.rects[0]
         val t = if (link.target is LinkTarget.Address) link.target else
-            withTimeoutOrNull(1500) { details?.await() }?.get(page)?.firstOrNull { d -> d.rects[0].let { abs(it.centerX - r.centerX) < 2f && abs(it.centerY - r.centerY) < 2f } }?.target ?: link.target
+            withContext(Dispatchers.Default) { withTimeoutOrNull(1500) { details?.await() } }?.get(page)?.firstOrNull { d -> d.rects[0].let { abs(it.centerX - r.centerX) < 2f && abs(it.centerY - r.centerY) < 2f } }?.target ?: link.target
         when (t) {
             is LinkTarget.Address -> asked = page to link
             is LinkTarget.Blocked -> message = t.why.message()

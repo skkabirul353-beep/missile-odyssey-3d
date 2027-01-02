@@ -4,7 +4,7 @@ Code: `ui/icons/Icons.kt` (drawings), `IconBadge` in `ui/components/Cards.kt` (c
 
 ## Drawing
 
-136 vector icons drawn for this app. No icon library, no emoji, no bitmaps.
+138 vector icons drawn for this app. No icon library, no emoji, no bitmaps.
 
 * Grid of 24 units, outline of 1.7 units with round ends and joins.
 * A 20 % fill of the same colour for the object the icon is about.
