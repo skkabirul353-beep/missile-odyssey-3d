@@ -22,7 +22,10 @@ import com.pdfmaster.core.engine.EngineProcessor
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
@@ -91,7 +94,9 @@ class PagesAdapter(
 
     override fun onWrite(pages: Array<out PageRange>, destination: ParcelFileDescriptor, signal: CancellationSignal?, callback: WriteResultCallback) {
         val s = sheet ?: return callback.onWriteFailed(null)
-        val job = scope.launch {
+        // Started in any case, so that the window gets its answer even if it takes the question back at once.
+        @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
+        val job = scope.launch(start = CoroutineStart.ATOMIC) {
             try {
                 withContext(Dispatchers.IO) {
                     val f = lock.withLock { written?.takeIf { it.first == s }?.second ?: write(s).also { written = s to it } }
@@ -100,6 +105,7 @@ class PagesAdapter(
                 // The window takes the pages it asked for from the whole document.
                 callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
             } catch (e: CancellationException) {
+                runCatching { destination.close() }
                 callback.onWriteCancelled()
                 throw e
             } catch (e: Exception) {

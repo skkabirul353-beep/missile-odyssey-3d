@@ -2,7 +2,6 @@ package com.pdfmaster.docs
 
 import android.content.ClipboardManager
 import android.content.Intent
-import android.graphics.Bitmap
 import android.os.CancellationSignal
 import android.print.PageRange
 import android.print.PrintAttributes
@@ -136,7 +135,6 @@ class LinksFormsPrintTest : AppTestBase() {
         // The second button of the group, touched on the page itself.
         ui.onNodeWithTag("formpage1").performTouchInput { val k = width / 595.276f; click(Offset(268f * k, (841.89f - 522) * k)) }
         wait("Cash")
-        InstrumentationShot.save(this, "form")
         export()
         val out = result().single()
         val v = form(out)
@@ -188,19 +186,17 @@ class LinksFormsPrintTest : AppTestBase() {
         var top = ""
         while ("printspooler" !in top && System.currentTimeMillis() < end) { top = shell("dumpsys activity activities").lines().filter { "ResumedActivity" in it }.joinToString(); Thread.sleep(500) }
         assertTrue("Android's print window is open: $top", "printspooler" in top)
-        Thread.sleep(6_000)
-        InstrumentationShot.save(this, "print")
+        // The window counts the pages and draws them only after it got them from the app.
+        val seen = LinkedHashSet<String>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?) { if (n == null) return; listOfNotNull(n.text, n.contentDescription).forEach { seen += it.toString() }; for (i in 0 until n.childCount) walk(n.getChild(i)) }
+        val until = System.currentTimeMillis() + 120_000
+        while (seen.none { Regex("Page 1 of 2").containsMatchIn(it) } && System.currentTimeMillis() < until) { walk(inst.uiAutomation.rootInActiveWindow); Thread.sleep(1_000) }
+        android.util.Log.i("AppTest", "print window: $seen")
+        assertTrue("The window shows the pages: $seen", seen.any { "Page 1 of 2" in it })
         shell("input keyevent 4")
     }
 
     private fun shell(c: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(c)).use { String(it.readBytes()) }
-
-    private object InstrumentationShot {
-        fun save(t: LinksFormsPrintTest, name: String) {
-            val b = t.inst.uiAutomation.takeScreenshot() ?: return
-            File(t.app.getExternalFilesDir("shots"), "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-    }
 
     @Test fun laysPagesOutForThePrinter() {
         val doc = seed("mixed.pdf")
