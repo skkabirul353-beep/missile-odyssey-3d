@@ -563,6 +563,36 @@ class EngineTest {
         expect(ErrorCode.INVALID_SETTINGS) { run(spec, Secrets("same", "same")) }
     }
 
+    private fun guarded(p: Protection) = JobContext(out, File(root, "tmp"), File(root, "cp"), protection = p)
+
+    @Test fun copiesKeepTheProtection() {
+        val p = Protection(Secrets("open me", "owner"), PermissionSettings(copy = false), "kept", "open me")
+        val before = out.list().orEmpty().toSet()
+        val parts = engine.run(JobSpec.Split(src("twelve.pdf"), listOf(NamedPages("a", listOf(0, 1)), NamedPages("b", listOf(2))), "s"), guarded(p))
+        assertEquals(listOf("kept"), parts.notes)
+        parts.outputs.zip(listOf(2, 1)).forEach { (o, n) ->
+            val f = File(o.path)
+            assertEquals(f.length(), o.bytes)
+            expect(ErrorCode.PASSWORD_REQUIRED) { view(f) {} }
+            view(f, "open me") { assertEquals(n, it.pageCount) }
+            val info = DocumentInspector(context).inspect(f, File(root, "i"), "open me")
+            assertTrue(!info.ownerAccess && !info.declared.copy && info.declared.print)
+        }
+        assertEquals("nothing else may appear", before + parts.outputs.map { it.name }, out.list().orEmpty().toSet())
+        // Without a password to open, only the restrictions are kept.
+        val open = engine.run(JobSpec.Grayscale(src("one.pdf"), "g"), guarded(Protection(Secrets("", "nobody"), PermissionSettings(modify = false, annotate = false), "kept", "")))
+        val info = DocumentInspector(context).inspect(File(open.outputs.single().path), File(root, "i"))
+        assertTrue(info.encrypted && !info.ownerAccess && !info.permissions.modify && info.permissions.print)
+        // Pictures can't carry a password. That is said, not hidden.
+        val pictures = engine.run(JobSpec.PdfToImages(src("one.pdf"), null, ImageFormat.JPG, 72, 80, false, "p"), guarded(p))
+        assertEquals(listOf(EngineProcessor.UNPROTECTED), pictures.notes)
+        File(root, "i").deleteRecursively()
+    }
+
+    @Test fun searchPositionsMatchTheMarks() {
+        for (n in listOf("twelve.pdf", "unicode.pdf", "rotated.pdf", "form.pdf")) view(asset(n)) { v -> repeat(v.pageCount) { assertEquals("$n $it", v.text(it).text, v.characters(it)) } }
+    }
+
     @Test fun restrictionsAreRespected() {
         val ins = DocumentInspector(context)
         val info = ins.inspect(asset("restricted.pdf"), File(root, "i"))

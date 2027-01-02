@@ -10,7 +10,13 @@ import androidx.compose.foundation.gestures.Orientation as DragDirection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -91,6 +97,7 @@ import com.pdfmaster.docs.data.DocumentEntity
 import com.pdfmaster.docs.data.DocumentRepository
 import com.pdfmaster.docs.data.JobEntity
 import com.pdfmaster.docs.data.JobStatus
+import com.pdfmaster.docs.data.SettingsStore
 import com.pdfmaster.docs.ui.Errors
 import com.pdfmaster.docs.ui.LocalNavigator
 import com.pdfmaster.docs.ui.LocalPdf
@@ -129,6 +136,7 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -140,7 +148,10 @@ import kotlinx.serialization.builtins.serializer
 data class JobView(val job: JobEntity, val result: JobResult?, val files: List<DocumentEntity>)
 
 @HiltViewModel
-class JobViewModel @Inject constructor(saved: SavedStateHandle, private val queue: JobQueue, val documents: DocumentRepository) : ViewModel() {
+class JobViewModel @Inject constructor(saved: SavedStateHandle, private val queue: JobQueue, val documents: DocumentRepository, private val settings: SettingsStore) : ViewModel() {
+    val noticeAsked = settings.noticeAsked.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+    fun noticeAnswered() { viewModelScope.launch { settings.setNoticeAsked() } }
+
     private val batch: String = saved["batch"]!!
     /** Output paths change when a file is renamed, so files are followed by their database entry once seen. */
     private val known = HashMap<String, String>()
@@ -247,6 +258,7 @@ private fun Single(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
                 Text(if (j.status == JobStatus.QUEUED) "Waiting to start" else "Working on it", style = MaterialTheme.typography.headlineSmall)
                 Panel { ProcessingIndicator(j.title, j.done, j.total, Modifier.padding(Space.l), "You can leave this screen. The work continues.") }
                 SecondaryButton("Cancel", { vm.cancel(j.id) }, icon = Ic.Close)
+                AskForNotice(vm)
             }
             JobStatus.FAILED -> {
                 val m = Errors.describe(j.error, j.errorDetail)
@@ -264,6 +276,25 @@ private fun Single(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
                 SecondaryButton("Back to settings", nav::back)
             }
             JobStatus.SUCCEEDED -> Finished(v, vm, rename)
+        }
+    }
+}
+
+/** Offered only when a job takes a while, and only once. */
+@Composable
+private fun AskForNotice(vm: JobViewModel) {
+    if (Build.VERSION.SDK_INT < 33) return
+    val context = LocalContext.current
+    val asked by vm.noticeAsked.collectAsStateWithLifecycle()
+    var long by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.noticeAnswered() }
+    LaunchedEffect(Unit) { delay(15_000); long = true }
+    if (!long || asked || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+    SettingsCard("This takes a while") {
+        Text("PDF Master can tell you when the file is ready. It sends no other notifications.", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            SecondaryButton("Tell me", { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }, icon = Ic.Check)
+            TextButton(vm::noticeAnswered) { Text("No, thanks") }
         }
     }
 }
@@ -320,7 +351,7 @@ private fun Finished(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
         listOfNotNull(if (one && first.pages > 0) pages(first.pages) else null, Sizes.format(v.files.sumOf { it.bytes })).joinToString(" · "), if (one) ({ rename(first.id) }) else null,
     )
     SaveShare(v.files)
-    if (one) Preview(first, r)
+    if (one) Preview(first, r, vm.documents)
     if (v.job.tool == Tool.COMPRESS.name && r.originalBytes > 0) SettingsCard("Saved ${(100 - r.outputs.sumOf { it.bytes } * 100f / r.originalBytes).roundToInt().coerceAtLeast(1)}%") {
         SizeGauge(r.originalBytes, r.outputs.sumOf { it.bytes }, "New", from = "Original")
     }
@@ -344,8 +375,13 @@ private fun Finished(v: JobView, vm: JobViewModel, rename: (String) -> Unit) {
 
 /** The real output: pages to swipe through, a comparison with the original where that helps, or the text itself. */
 @Composable
-private fun Preview(d: DocumentEntity, r: JobResult) {
-    val file = d.path?.let(::File) ?: return
+private fun Preview(d: DocumentEntity, r: JobResult, repo: DocumentRepository) {
+    val shown by produceState<Pair<File?, Boolean>>(null to false, d.id, d.path) { value = repo.viewable(d) to true }
+    val file = shown.first
+    if (file == null) {
+        if (shown.second && d.isPdf) Notice("The pages are protected. Open the file and enter its password to see them.")
+        return
+    }
     val frame = Modifier.fillMaxWidth().height(440.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.extra.canvas)
     val pdf = LocalPdf.current
     when {

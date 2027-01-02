@@ -389,7 +389,7 @@ fun ToImagesScreen(vm: ToolViewModel) = DocGate(vm, { it.extract }) { doc, sizes
         listOf(
             ToolTab("Format", Ic.Picture) { ToImagesFields(s) { form.value = it } },
             rangeTab(range, { range = it }, sizes.size, error),
-            saveTab(name, { name = it }, if (s.zip) "zip" else s.format.ext, "Names start with"),
+            saveTab(name, { name = it }, if (s.zip) "zip" else s.format.ext, "Names start with") { UnprotectedNotice(doc) },
         ),
     ) { DocPreview(doc, sizes) }
 }
@@ -489,7 +489,7 @@ fun TextScreen(vm: ToolViewModel) {
                     if (!photosFirst) ToggleRow("Recognize text on pages without real text", wanted, { wanted = it }, "Pages that contain text are always read directly, without mistakes.")
                     if (ocr) LanguagePanel(langs.value, { langs.value = it }, vm)
                 },
-                saveTab(name, { name = it }, "txt"),
+                saveTab(name, { name = it }, "txt") { UnprotectedNotice(doc) },
             ),
         ) { DocPreview(doc, sizes) }
     }

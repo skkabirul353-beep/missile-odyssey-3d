@@ -22,6 +22,10 @@ dependencies {
     api(project(":core:domain"))
     implementation(project(":core:ocr-tesseract"))
     implementation(libs.pdfbox)
+    constraints {
+        // PDFBox asks for a release from 2022. This is the same library with its later security corrections.
+        listOf(libs.bouncycastle.prov, libs.bouncycastle.pkix, libs.bouncycastle.util).forEach { implementation(it) }
+    }
     implementation(libs.pdfium)
     implementation(libs.androidx.exif)
     implementation(libs.coroutines.android)

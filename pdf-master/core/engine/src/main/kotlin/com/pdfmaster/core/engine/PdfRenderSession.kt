@@ -11,6 +11,7 @@ import com.pdfmaster.core.domain.RectPt
 import com.pdfmaster.core.domain.SizePt
 import io.legere.pdfiumandroid.PdfDocument
 import io.legere.pdfiumandroid.PdfPage
+import io.legere.pdfiumandroid.PdfTextPage
 import io.legere.pdfiumandroid.PdfiumCore
 import io.legere.pdfiumandroid.api.PdfPasswordException
 import java.io.Closeable
@@ -145,6 +146,15 @@ class PdfRenderSession private constructor(
         }
     }
 
+    /** The same characters as in [text], without their places on the page. Positions in both are equal. */
+    fun characters(pageIndex: Int): String = synchronized(this) {
+        PdfFiles.guard {
+            page(pageIndex).openTextPage().use { t -> String(CharArray(t.textPageCountChars().coerceAtLeast(0)) { i -> char(t, i) }) }
+        }
+    }
+
+    private fun char(t: PdfTextPage, i: Int): Char = t.textPageGetUnicode(i).let { if (it == '\u0000') ' ' else it }
+
     fun text(pageIndex: Int): PageText = synchronized(this) {
         PdfFiles.guard {
             val p = page(pageIndex)
@@ -157,8 +167,7 @@ class PdfRenderSession private constructor(
                 val sb = StringBuilder(n)
                 val rects = arrayOfNulls<RectPt>(n)
                 for (i in 0 until n) {
-                    val c = t.textPageGetUnicode(i)
-                    sb.append(if (c == '\u0000') ' ' else c)
+                    sb.append(char(t, i))
                     val b: RectF = t.textPageGetCharBox(i) ?: continue
                     val r = p.mapRectToDevice(0, 0, w, h, 0, b)
                     rects[i] = RectPt(

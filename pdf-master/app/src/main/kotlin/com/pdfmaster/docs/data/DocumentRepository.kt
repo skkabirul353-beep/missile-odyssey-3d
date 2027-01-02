@@ -12,6 +12,9 @@ import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.FileNames
 import com.pdfmaster.core.domain.OutputFile
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.PermissionSettings
+import com.pdfmaster.core.domain.Protection
+import com.pdfmaster.core.domain.Secrets
 import com.pdfmaster.core.domain.SourceFile
 import com.pdfmaster.core.engine.DocumentInspector
 import com.pdfmaster.core.engine.PdfRenderSession
@@ -58,6 +61,10 @@ class DocumentRepository @Inject constructor(
     private val resolver: ContentResolver get() = context.contentResolver
     /** Passwords typed during this app session. Never written to disk. */
     private val passwords = ConcurrentHashMap<String, String>()
+
+    /** How an encrypted document is protected. [owner] is null when the user doesn't have the owner password. */
+    private class Lock(val open: String, val owner: String?, val permissions: PermissionSettings, val password: String)
+    private val locks = ConcurrentHashMap<String, Lock>()
 
     val all: Flow<List<DocumentEntity>> = dao.observeAll()
     fun recent(limit: Int): Flow<List<DocumentEntity>> = dao.observeRecent(limit)
@@ -204,14 +211,9 @@ class DocumentRepository @Inject constructor(
         } else {
             val temp = storage.tempDir()
             try {
-                val info: DocumentInfo = inspector.inspect(file, temp, pw)
-                if (!info.encrypted) {
-                    WorkingDoc(docId, file, doc.name, info.pageCount, DocumentPermissions.ALL, false, null, true)
-                } else {
-                    val open = File(storage.unlocked, "$docId-${if (info.ownerAccess) "o" else "u"}.pdf")
-                    if (!open.isFile || open.lastModified() < file.lastModified()) inspector.decrypt(file, open, temp, pw)
-                    WorkingDoc(docId, open, doc.name, info.pageCount, info.permissions, true, info.encryption, info.ownerAccess)
-                }
+                val (info, open) = unlock(docId, file, temp, pw)
+                if (!info.encrypted) WorkingDoc(docId, file, doc.name, info.pageCount, DocumentPermissions.ALL, false, null, true)
+                else WorkingDoc(docId, open, doc.name, info.pageCount, info.permissions, true, info.encryption, info.ownerAccess)
             } finally {
                 temp.deleteRecursively()
             }
@@ -220,6 +222,108 @@ class DocumentRepository @Inject constructor(
         dao.touch(docId, System.currentTimeMillis())
         if (result.pageCount != doc.pages) dao.setPages(docId, result.pageCount)
         result
+    }
+
+    /** A readable version of [file]: itself when it isn't encrypted, otherwise a decrypted copy named after [id]. */
+    private fun unlock(id: String, file: File, temp: File, pw: String): Pair<DocumentInfo, File> {
+        val info = inspector.inspect(file, temp, pw)
+        if (!info.encrypted) return info to file
+        val open = File(storage.unlocked, "$id-${if (info.ownerAccess) "o" else "u"}.pdf")
+        if (!open.isFile || open.lastModified() < file.lastModified()) inspector.decrypt(file, open, temp, pw)
+        if (locks[id]?.password != pw) locks[id] = lock(file, temp, pw, info)
+        return info to open
+    }
+
+    /** The encrypted file behind a decrypted working copy. Null for files that were never encrypted. */
+    suspend fun protectedOriginal(working: File): File? = idOf(working)?.let { original(it) }
+
+    private fun idOf(f: File): String? = f.takeIf { it.parentFile == storage.unlocked }?.nameWithoutExtension?.dropLast(2)
+    private suspend fun original(id: String): File = dao.get(id)?.let { localFile(it) }
+        ?: storage.projects.listFiles().orEmpty().map { File(it, "$id.pdf") }.firstOrNull { it.isFile }
+        ?: throw PdfMasterException(ErrorCode.SOURCE_MISSING)
+
+    /**
+     * Opens a document that an unfinished project keeps. Projects store protected documents as they are, so after a
+     * restart the password is needed again. [like] is the working copy whose password this session already knows.
+     */
+    suspend fun openKept(file: File, password: String? = null, like: File? = null, need: (DocumentPermissions) -> Boolean = { true }): File = withContext(Dispatchers.IO) {
+        if (!inspector.mayBeEncrypted(file)) return@withContext file
+        val id = file.nameWithoutExtension
+        val pw = password ?: passwords[id] ?: like?.let(::idOf)?.let { passwords[it] } ?: ""
+        val temp = storage.tempDir()
+        try {
+            val (info, open) = unlock(id, file, temp, pw)
+            if (info.encrypted && !need(info.permissions)) throw PdfMasterException(if (password != null) ErrorCode.WRONG_PASSWORD else ErrorCode.PERMISSION_RESTRICTED)
+            passwords[id] = pw
+            open
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    private fun lock(file: File, temp: File, pw: String, info: DocumentInfo): Lock {
+        val free = pw.isEmpty() || runCatching { inspector.inspect(file, temp, "") }.isSuccess
+        return Lock(if (free) "" else pw, pw.takeIf { info.ownerAccess }, info.declared, pw)
+    }
+
+    /**
+     * Protection that results made from the files at [paths] must carry, or null when none of them is protected. Throws
+     * SECRET_EXPIRED when a password is needed that is no longer in memory; an unprotected result is never an option.
+     */
+    suspend fun protectionFor(paths: List<String>): Protection? = withContext(Dispatchers.IO) {
+        val ids = paths.mapNotNull { idOf(File(it)) }.distinct()
+        merge(ids.map { id -> (locks[id] ?: recall(id)) to dao.get(id)?.name.orEmpty() })
+    }
+
+    /** The same for a file that is read directly, without a decrypted copy. */
+    suspend fun protectionOf(file: File): Protection? = withContext(Dispatchers.IO) {
+        if (!inspector.mayBeEncrypted(file)) return@withContext null
+        val temp = storage.tempDir()
+        try {
+            val info = runCatching { inspector.inspect(file, temp, "") }.getOrNull()
+            if (info == null || !info.encrypted) null else merge(listOf(lock(file, temp, "", info) to ""))
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    /** After a restart only documents that open without a password can be read again. */
+    private suspend fun recall(id: String): Lock {
+        val file = original(id)
+        val temp = storage.tempDir()
+        try {
+            return lock(file, temp, "", inspector.inspect(file, temp, ""))
+        } catch (e: PdfMasterException) {
+            throw if (e.code == ErrorCode.PASSWORD_REQUIRED || e.code == ErrorCode.WRONG_PASSWORD) PdfMasterException(ErrorCode.SECRET_EXPIRED) else e
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    /** One result can come from several documents. It gets the first password and every restriction. */
+    private fun merge(all: List<Pair<Lock, String>>): Protection? {
+        if (all.isEmpty()) return null
+        val first = all.firstOrNull { it.first.open.isNotEmpty() }
+        val open = first?.first?.open.orEmpty()
+        val p = all.map { it.first.permissions }.reduce { a, b -> PermissionSettings(a.print && b.print, a.copy && b.copy, a.modify && b.modify, a.annotate && b.annotate) }
+        // Without the owner password the restrictions have to stay, so they get one that nobody knows.
+        val foreign = all.any { it.first.owner == null && !it.first.permissions.isUnrestricted }
+        val owner = if (foreign) UUID.randomUUID().toString() + UUID.randomUUID() else all.firstNotNullOfOrNull { it.first.owner?.ifEmpty { null } } ?: open
+        // Opens for everybody and allows everything: there is nothing to keep.
+        if (owner.isEmpty() || open.isEmpty() && p.isUnrestricted) return null
+        val several = all.mapNotNull { it.first.open.ifEmpty { null } }.distinct().size > 1
+        val note = when {
+            several -> "This file opens with the password of “${first!!.second}”."
+            open.isNotEmpty() -> "This file opens with the password you entered for the original. Use Remove Password if you need a copy without one."
+            else -> "The restrictions of the original were kept."
+        }
+        return Protection(Secrets(open, owner), if (owner == open) PermissionSettings() else p, note, if (foreign) open else owner)
+    }
+
+    /** A file whose pages can be shown, or null while it is protected and its password isn't known. */
+    suspend fun viewable(d: DocumentEntity): File? = withContext(Dispatchers.IO) {
+        val f = d.path?.let(::File)?.takeIf { it.isFile } ?: return@withContext null
+        if (!inspector.mayBeEncrypted(f)) f else if (passwords[d.id] == null) null else runCatching { prepare(d.id).file }.getOrNull()
     }
 
     suspend fun info(w: WorkingDoc): DocumentInfo = withContext(Dispatchers.IO) {
@@ -242,11 +346,13 @@ class DocumentRepository @Inject constructor(
         file.copyTo(File(dir, FileNames.sanitize(FileNames.baseName(doc.name)) + "." + doc.name.substringAfterLast('.', "pdf"))) to doc.mime
     }
 
-    suspend fun registerOutputs(outputs: List<OutputFile>, tool: String): List<DocumentEntity> {
+    suspend fun registerOutputs(outputs: List<OutputFile>, tool: String, protection: Protection? = null): List<DocumentEntity> {
         val now = System.currentTimeMillis()
         val items = outputs.map {
             DocumentEntity(UUID.randomUUID().toString(), it.name, it.mime, it.path, null, Origin.CREATED, it.bytes, it.pages, tool, now, null)
         }
+        // The user has just entered this password for the original, so the copy doesn't ask for it again right away.
+        if (protection != null) items.filter { it.isPdf }.forEach { passwords[it.id] = protection.session }
         dao.put(items)
         return items
     }
@@ -290,6 +396,7 @@ class DocumentRepository @Inject constructor(
             resolver.releasePersistableUriPermission(Uri.parse(doc.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         passwords.remove(id)
+        locks.remove(id)
         dao.delete(id)
     }
 

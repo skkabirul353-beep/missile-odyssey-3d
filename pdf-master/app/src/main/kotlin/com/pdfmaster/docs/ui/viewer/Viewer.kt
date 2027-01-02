@@ -138,6 +138,7 @@ import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.RectPt
 import com.pdfmaster.core.domain.SizePt
+import com.pdfmaster.core.domain.TextSearch
 import com.pdfmaster.core.engine.OutlineEntry
 import com.pdfmaster.core.engine.PageText
 import com.pdfmaster.docs.data.DocumentRepository
@@ -423,13 +424,8 @@ class ViewerViewModel @Inject constructor(private val saved: SavedStateHandle, p
             val n = view?.sizes?.size ?: 0
             for (k in 0 until n) {
                 val p = (from + k) % n
-                val t = runCatching { sessions.use(f) { it.plainText(p) } }.getOrDefault("")
-                var i = t.indexOf(q, ignoreCase = true)
-                val found = ArrayList<Hit>()
-                while (i >= 0 && found.size < 500) {
-                    found += Hit(p, i until i + q.length)
-                    i = t.indexOf(q, i + q.length, ignoreCase = true)
-                }
+                val t = runCatching { sessions.use(f) { it.characters(p) } }.getOrDefault("")
+                val found = TextSearch.find(t, q).map { Hit(p, it) }
                 searched = k + 1
                 if (found.isNotEmpty()) {
                     val current = hits.getOrNull(hitIndex)

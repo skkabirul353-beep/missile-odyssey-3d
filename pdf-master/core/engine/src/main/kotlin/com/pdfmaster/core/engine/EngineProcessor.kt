@@ -12,6 +12,8 @@ import com.pdfmaster.core.domain.JobResult
 import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.OutputFile
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.Protection
+import com.pdfmaster.core.domain.SourceFile
 import java.io.File
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
@@ -33,7 +35,8 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             ctx.outputDir.mkdirs()
             ctx.tempDir.mkdirs()
             files.requireSpace(ctx.outputDir, inputBytes(spec))
-            return dispatch(spec, ctx, produced)
+            val result = dispatch(spec, ctx, produced)
+            return ctx.protection?.let { protectAgain(result, it, ctx) } ?: result
         } catch (e: Throwable) {
             // Multi-file jobs must not leave a confusing partial set behind.
             produced.forEach { it.delete() }
@@ -41,6 +44,32 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
         } finally {
             ctx.tempDir.deleteRecursively()
         }
+    }
+
+    /** Copies of a protected document get its protection back. If that fails, the whole job fails and nothing is left. */
+    private fun protectAgain(result: JobResult, p: Protection, ctx: JobContext): JobResult {
+        val quiet = JobContext(ctx.outputDir, File(ctx.tempDir, "lock"), ctx.checkpointDir, p.secrets, ctx.checkCancelled)
+        val outputs = result.outputs.mapIndexed { i, o ->
+            if (o.mime != PDF) return@mapIndexed o
+            ctx.checkCancelled()
+            val f = File(o.path)
+            val open = File(ctx.tempDir, "open-$i.pdf")
+            if (!f.renameTo(open)) {
+                f.copyTo(open, overwrite = true)
+                f.delete()
+            }
+            try {
+                security.protect(JobSpec.Protect(SourceFile(open.path, o.name), "", p.permissions, ""), f, quiet)
+            } finally {
+                open.delete()
+            }
+            o.copy(bytes = f.length())
+        }
+        val notes = buildList {
+            if (outputs.any { it.mime == PDF }) add(p.note)
+            if (outputs.any { it.mime != PDF } && p.secrets.openPassword.isNotEmpty()) add(UNPROTECTED)
+        }
+        return result.copy(outputs = outputs, notes = notes + result.notes)
     }
 
     fun estimateCompressed(source: File, settings: CompressionSettings, ctx: JobContext): Long = try {
@@ -212,6 +241,7 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
 
     companion object {
         const val PDF = "application/pdf"
+        const val UNPROTECTED = "Pictures and text files can’t carry a password. Anyone who gets these files can read them."
 
         fun sourcesOf(spec: JobSpec): List<String> = when (spec) {
             is JobSpec.Assemble -> spec.sources.map { it.path }

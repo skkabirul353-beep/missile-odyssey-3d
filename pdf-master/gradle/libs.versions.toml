@@ -19,6 +19,7 @@ coroutines = "1.11.0"
 serialization = "1.11.0"
 pdfbox = "2.0.27.0"
 pdfium = "2.0.3"
+bouncycastle = "1.87"
 reorderable = "3.1.0"
 ads = "25.4.0"
 ump = "4.0.0"
@@ -62,6 +63,9 @@ coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", ve
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 pdfbox = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
+bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bouncycastle" }
+bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk15to18", version.ref = "bouncycastle" }
+bouncycastle-util = { module = "org.bouncycastle:bcutil-jdk15to18", version.ref = "bouncycastle" }
 pdfium = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 ads = { module = "com.google.android.gms:play-services-ads", version.ref = "ads" }

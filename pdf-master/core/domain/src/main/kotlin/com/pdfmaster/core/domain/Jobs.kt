@@ -275,6 +275,12 @@ data class JobResult(
 
 data class Secrets(val openPassword: String, val ownerPassword: String)
 
+/**
+ * Protection of a source document that its edited copies must keep. Lives in memory only. [session] is the password the
+ * user may go on working with, because an owner password the user doesn't know must not give them more rights.
+ */
+class Protection(val secrets: Secrets, val permissions: PermissionSettings, val note: String, val session: String)
+
 enum class ErrorCode {
     UNSUPPORTED_FORMAT, CORRUPTED, EMPTY_FILE, PASSWORD_REQUIRED, WRONG_PASSWORD, ACCESS_DENIED, SOURCE_MISSING,
     PERMISSION_RESTRICTED, LOW_STORAGE, OUT_OF_MEMORY, IMAGE_FAILED, UNSUPPORTED_FEATURE, OCR_LANGUAGE_MISSING,
@@ -294,6 +300,8 @@ class JobContext(
     val secrets: Secrets? = null,
     val checkCancelled: () -> Unit = {},
     val progress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    /** When set, every PDF this job creates is encrypted again before anyone can see it. */
+    val protection: Protection? = null,
 )
 
 interface DocumentProcessor {
@@ -323,4 +331,6 @@ data class DocumentInfo(
     val metadata: MetadataValues,
     val created: String?,
     val modified: String?,
+    /** What the author allows readers without the owner password. */
+    val declared: PermissionSettings = PermissionSettings(),
 )

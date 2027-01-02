@@ -7,6 +7,7 @@ import com.pdfmaster.core.domain.JobContext
 import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.MetadataValues
 import com.pdfmaster.core.domain.PdfMasterException
+import com.pdfmaster.core.domain.PermissionSettings
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
@@ -97,6 +98,7 @@ class DocumentInspector(private val context: Context) {
             ),
             created = date { meta.creationDate },
             modified = date { meta.modificationDate },
+            declared = enc?.let { e -> AccessPermission(e.permissions).let { PermissionSettings(it.canPrint(), it.canExtractContent(), it.canModify(), it.canModifyAnnotations()) } } ?: PermissionSettings(),
         )
     }
 }

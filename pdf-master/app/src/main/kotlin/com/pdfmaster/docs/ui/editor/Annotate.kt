@@ -127,6 +127,7 @@ import com.pdfmaster.core.domain.TextElement
 import com.pdfmaster.core.engine.ImagePipeline
 import com.pdfmaster.core.engine.OverlayRenderer
 import com.pdfmaster.core.engine.PageText
+import com.pdfmaster.docs.data.DocumentRepository
 import com.pdfmaster.docs.data.ProjectStore
 import com.pdfmaster.docs.data.SignatureStore
 import com.pdfmaster.docs.data.WorkingDoc
@@ -207,13 +208,18 @@ typealias Overlays = Map<Int, List<OverlayElement>>
 class AnnotateViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val projects: ProjectStore,
+    private val documents: DocumentRepository,
     val signatures: SignatureStore,
     private val sessions: PdfSessions,
     private val queue: JobQueue,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val projectId: String = saved["project"] ?: saved["created"] ?: projects.newId().also { saved["created"] = it }
-    private var source by mutableStateOf<SourceFile?>(null)
+    private var source: SourceFile? = null
+    /** The project's own copy. A protected document stays encrypted in it. */
+    private var kept: SourceFile? = null
+    var locked by mutableStateOf<Adding.Password?>(null)
+        private set
     var file by mutableStateOf<File?>(null)
         private set
     var sizes by mutableStateOf<List<SizePt>>(emptyList())
@@ -249,14 +255,26 @@ class AnnotateViewModel @Inject constructor(
     fun setStyle(p: Pen, s: PenStyle) { styles[if (p.shape != null) Pen.RECTANGLE else p] = s }
 
     init {
-        if (saved.get<String>("project") != null || saved.get<Boolean>("stored") == true) viewModelScope.launch {
+        if (saved.get<String>("project") != null || saved.get<Boolean>("stored") == true) resume(null)
+    }
+
+    fun resume(password: String?) {
+        locked = null
+        viewModelScope.launch {
             try {
                 val s = projects.load(projectId, AnnotateState.serializer())
-                sizes = sessions.sizes(File(s.source.path))
-                source = s.source
+                val f = try {
+                    documents.openKept(File(s.source.path), password) { it.annotate || it.modify }
+                } catch (e: PdfMasterException) {
+                    locked = Adding.Password.of(s.source.path, s.source.name, e.code) ?: throw e
+                    return@launch
+                }
+                sizes = sessions.sizes(f)
+                source = SourceFile(f.path, s.source.name)
+                kept = s.source
                 outputName = s.outputName
                 history = History(s.overlays)
-                file = File(s.source.path)
+                file = f
                 open(s.currentPage.coerceIn(sizes.indices))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -290,7 +308,10 @@ class AnnotateViewModel @Inject constructor(
     private suspend fun persist() {
         val s = source ?: return
         // The project keeps its own copy; the original is never written to.
-        val own = if ("/$projectId/" in s.path) s else projects.adopt(projectId, File(s.path), s.name).also { source = it }
+        val own = kept ?: projects.adopt(projectId, documents.protectedOriginal(File(s.path)) ?: File(s.path), s.name).also {
+            source = SourceFile(documents.openKept(File(it.path), like = File(s.path)).path, s.name)
+            kept = it
+        }
         projects.save(projectId, ProjectKind.ANNOTATE, own.name, sizes.size, AnnotateState.serializer(), AnnotateState(own, history.present, page, outputName))
         saved["stored"] = true
     }
@@ -363,14 +384,14 @@ class AnnotateViewModel @Inject constructor(
         add(ImageElement(newId(), path, RectPt.ofSize((s.width - pw) / 2, (s.height - ph) / 2, pw, ph), signature = sign))
     }
 
-    fun export(started: (String) -> Unit) {
+    fun export(tool: Tool, started: (String) -> Unit) {
         if (busy) return
         busy = true
         viewModelScope.launch {
             try {
                 saver.drop()
                 persist()
-                started(queue.submit("ANNOTATE", listOf(NewJob(outputName, JobSpec.Annotate(source!!, history.present, outputName))), projectId))
+                started(queue.submit(tool.name, listOf(NewJob(outputName, JobSpec.Annotate(source!!, history.present, outputName))), projectId))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 message = Errors.describe(e)
@@ -399,6 +420,7 @@ fun AnnotateScreen(tool: ToolViewModel, fromProject: Boolean, vm: AnnotateViewMo
         }
         return
     }
+    vm.locked?.let { return LockedProject(tool.tool.title, it, vm::resume) }
     val file = vm.file
     when {
         file != null -> Editor(vm, file, tool.tool)
@@ -441,7 +463,7 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
         }
         "note" -> TextDialog("Add note", "Note", "", "Add", { vm.add(NoteElement(AnnotateViewModel.newId(), at.x, at.y, it)); dialog = "" }, { dialog = "" }, multiline = true, support = "Saved as a real PDF comment.")
         "sign" -> SignatureDialog(vm) { dialog = "" }
-        "name" -> TextDialog("Save as new PDF", "File name", vm.outputName, "Save", { vm.outputName = it; dialog = ""; vm.export(nav::job) }, { dialog = "" }, support = "Your original document stays unchanged.")
+        "name" -> TextDialog("Save as new PDF", "File name", vm.outputName, "Save", { vm.outputName = it; dialog = ""; vm.export(tool, nav::job) }, { dialog = "" }, support = "Your original document stays unchanged.")
         "discard" -> ConfirmDialog("Discard all changes?", "Everything you added to this document will be removed. The original PDF is not affected.", "Discard", { vm.discard(); nav.back() }, { dialog = "" }, destructive = true)
         "about" -> GlassDialog({ dialog = "" }, title = { Text("What this editor does") }, text = {
             Text("You add text, drawings and comments on top of the pages. Text that is already in the PDF can be marked, but not rewritten.\n\nScanned pages are pictures. Use “Searchable PDF” first if you want to mark or search their text.")

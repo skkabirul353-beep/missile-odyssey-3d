@@ -52,6 +52,7 @@ import com.pdfmaster.docs.data.WorkingDoc
 import com.pdfmaster.docs.ui.LocalNavigator
 import com.pdfmaster.docs.ui.PageImage
 import com.pdfmaster.docs.ui.ToolViewModel
+import com.pdfmaster.docs.ui.components.Notice
 import com.pdfmaster.docs.ui.components.ActionIcon
 import com.pdfmaster.docs.ui.components.AppScaffold
 import com.pdfmaster.docs.ui.components.AppTextField
@@ -86,6 +87,12 @@ fun saveTab(name: String, onChange: (String) -> Unit, ext: String = "pdf", label
     NameField(name, onChange, ext, label)
     Text("The result appears in Files. From there you can save it to your device or share it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     more()
+}
+
+/** Said before pictures or text leave a protected document, because those files can't be protected. */
+@Composable
+fun UnprotectedNotice(doc: WorkingDoc) {
+    if (doc.wasEncrypted) Notice("This document is protected, but the new files won’t be. Anyone who gets them can read them.", warning = true)
 }
 
 fun rangeTab(text: String, onChange: (String) -> Unit, count: Int, error: String?) = ToolTab("Pages", Ic.Pages) {

@@ -34,6 +34,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     private val colorKey = stringPreferencesKey("color_theme")
     private val customKey = stringPreferencesKey("custom_theme")
     private val solidKey = booleanPreferencesKey("solid_surfaces")
+    private val noticeKey = booleanPreferencesKey("notice_asked")
     private val doneKey = intPreferencesKey("finished_since_ad")
     private val adKey = longPreferencesKey("last_full_screen_ad")
 
@@ -82,6 +83,10 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
         context.store.edit { it[stringPreferencesKey("tool_$tool")] = AppJson.encodeToString(serializer, value) }.let { }
 
     suspend fun adState(): Pair<Int, Long> = context.store.data.first().let { (it[doneKey] ?: 0) to (it[adKey] ?: 0L) }
+    /** Whether the user has already answered the question about notifications. It is asked once. */
+    val noticeAsked: Flow<Boolean> = context.store.data.map { it[noticeKey] ?: false }
+    suspend fun setNoticeAsked() = context.store.edit { it[noticeKey] = true }.let { }
+
     suspend fun countFinished() = context.store.edit { it[doneKey] = (it[doneKey] ?: 0) + 1 }.let { }
     suspend fun adShown(at: Long) = context.store.edit { it[doneKey] = 0; it[adKey] = at }.let { }
 }

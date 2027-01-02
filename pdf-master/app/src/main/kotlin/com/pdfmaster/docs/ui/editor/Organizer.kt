@@ -160,7 +160,17 @@ class AutoSaver(private val scope: CoroutineScope, private val onError: (Throwab
 /** A second document on its way into an editor. */
 sealed interface Adding {
     data object Loading : Adding
-    data class Password(val docId: String, val name: String, val error: String?) : Adding
+    data class Password(val docId: String, val name: String, val error: String?, val owner: Boolean = false) : Adding {
+        companion object {
+            /** The question that follows from a failure, or null when no password would help. */
+            fun of(path: String, name: String, code: ErrorCode): Password? = when (code) {
+                ErrorCode.PASSWORD_REQUIRED -> Password(path, name, null)
+                ErrorCode.WRONG_PASSWORD -> Password(path, name, "Wrong password. Try again.")
+                ErrorCode.PERMISSION_RESTRICTED -> Password(path, name, null, owner = true)
+                else -> null
+            }
+        }
+    }
     data class Pages(val doc: WorkingDoc, val sizes: List<SizePt>) : Adding
 }
 
@@ -174,7 +184,12 @@ class OrganizerViewModel @Inject constructor(
     private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val projectId: String = saved["project"] ?: saved["created"] ?: projects.newId().also { saved["created"] = it }
-    var sources by mutableStateOf<List<SourceFile>>(emptyList())
+    /** Readable files the work is done with. */
+    private var sources: List<SourceFile> = emptyList()
+    /** What the project keeps of them. A protected document stays encrypted there. Null until it was copied. */
+    private var kept: List<SourceFile?> = emptyList()
+    /** A project that waits for the password of one of its documents. [Adding.Password.docId] is the path of the file. */
+    var locked by mutableStateOf<Adding.Password?>(null)
         private set
     /** Files used for display. They stay the same when the project adopts its sources, so nothing flickers. */
     private val shown = ArrayList<File>()
@@ -201,12 +216,26 @@ class OrganizerViewModel @Inject constructor(
     private val saver = AutoSaver(viewModelScope, { message = Errors.describe(it) }) { persist() }
 
     init {
-        if (saved.get<String>("project") != null || saved.get<Boolean>("stored") == true) viewModelScope.launch {
+        if (saved.get<String>("project") != null || saved.get<Boolean>("stored") == true) resume(null)
+    }
+
+    fun resume(password: String?) {
+        val asked = locked?.docId
+        locked = null
+        viewModelScope.launch {
             try {
                 val s = projects.load(projectId, OrganizeState.serializer())
-                sizes = s.sources.map { sessions.sizes(File(it.path)) }
-                shown += s.sources.map { File(it.path) }
-                sources = s.sources
+                val files = ArrayList<File>()
+                for (k in s.sources) try {
+                    files += documents.openKept(File(k.path), password.takeIf { k.path == asked }) { it.assemble || it.modify || it.extract }
+                } catch (e: PdfMasterException) {
+                    locked = Adding.Password.of(k.path, k.name, e.code) ?: throw e
+                    return@launch
+                }
+                sizes = files.map { sessions.sizes(it) }
+                shown += files
+                sources = files.zip(s.sources) { f, k -> SourceFile(f.path, k.name) }
+                kept = s.sources
                 outputName = s.outputName
                 history = History(s.list)
                 ready = true
@@ -221,6 +250,7 @@ class OrganizerViewModel @Inject constructor(
         if (ready || sources.isNotEmpty() || saved.get<Boolean>("stored") == true) return
         shown += doc.file
         sources = listOf(doc.source)
+        kept = listOf(null)
         sizes = listOf(pageSizes)
         outputName = "${doc.baseName}_edited"
         history = History(PageList.ofSource(0, pageSizes.size))
@@ -236,9 +266,14 @@ class OrganizerViewModel @Inject constructor(
 
     private suspend fun persist() {
         // The project keeps its own copies, so moving or deleting the original cannot break it.
-        val dir = "/$projectId/"
-        sources = sources.map { s -> if (dir in s.path) s else projects.adopt(projectId, File(s.path), s.name) }
-        projects.save(projectId, ProjectKind.ORGANIZE, sources.first().name, history.present.size, OrganizeState.serializer(), OrganizeState(sources, history.present, outputName))
+        for (i in sources.indices) if (kept[i] == null) {
+            val s = sources[i]
+            val own = projects.adopt(projectId, documents.protectedOriginal(File(s.path)) ?: File(s.path), s.name)
+            sources = sources.toMutableList().also { it[i] = SourceFile(documents.openKept(File(own.path), like = File(s.path)).path, s.name) }
+            kept = kept.toMutableList().also { it[i] = own }
+        }
+        val own = kept.filterNotNull()
+        projects.save(projectId, ProjectKind.ORGANIZE, own.first().name, history.present.size, OrganizeState.serializer(), OrganizeState(own, history.present, outputName))
         saved["stored"] = true
     }
 
@@ -343,6 +378,7 @@ class OrganizerViewModel @Inject constructor(
     fun insert(a: Adding.Pages, chosen: List<Int>) {
         shown += a.doc.file
         sources = sources + a.doc.source
+        kept = kept + null
         sizes = sizes + listOf(a.sizes)
         val refs = chosen.map { PageRef.Source(sources.lastIndex, it) }
         val r = replaceId
@@ -351,7 +387,7 @@ class OrganizerViewModel @Inject constructor(
         replaceId = null
     }
 
-    fun export(selectedOnly: Boolean, started: (String) -> Unit) {
+    fun export(tool: Tool, selectedOnly: Boolean, started: (String) -> Unit) {
         if (busy) return
         busy = true
         viewModelScope.launch {
@@ -363,7 +399,7 @@ class OrganizerViewModel @Inject constructor(
                 val used = refs.filterIsInstance<PageRef.Source>().map { it.source }.distinct()
                 val mapped = refs.map { if (it is PageRef.Source) it.copy(source = used.indexOf(it.source)) else it }
                 val name = if (selectedOnly) FileNames.baseName(sources.first().name) + "_selected" else outputName
-                started(queue.submit("ORGANIZE", listOf(NewJob(name, JobSpec.Assemble(used.map { sources[it] }, mapped, name))), projectId))
+                started(queue.submit(tool.name, listOf(NewJob(name, JobSpec.Assemble(used.map { sources[it] }, mapped, name))), projectId))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 message = Errors.describe(e)
@@ -392,6 +428,7 @@ fun OrganizerScreen(tool: ToolViewModel, fromProject: Boolean, vm: OrganizerView
         }
         return
     }
+    vm.locked?.let { return LockedProject(tool.tool.title, it, vm::resume) }
     if (fromProject || vm.ready) {
         if (vm.ready) Organizer(vm, tool.tool) else AppScaffold(tool.tool.title, nav::back) { p -> LoadingState("Opening project…", Modifier.padding(p)) }
     } else {
@@ -400,6 +437,18 @@ fun OrganizerScreen(tool: ToolViewModel, fromProject: Boolean, vm: OrganizerView
             LoadingState()
         }
     }
+}
+
+/** Unfinished work on a protected document. It opens only with the password, like the document itself. */
+@Composable
+internal fun LockedProject(title: String, ask: Adding.Password, open: (String) -> Unit) {
+    val nav = LocalNavigator.current
+    AppScaffold(title, nav::back) { p -> ErrorState(UserMessage(ask.name, "This document is protected."), Modifier.padding(p)) {} }
+    PasswordDialog(
+        if (ask.owner) "Owner password required" else "Enter password",
+        if (ask.owner) "The author restricted this kind of change. Enter the owner password to continue." else "“${ask.name}” is protected. Enter its password to continue your work.",
+        ask.error, open, nav::back,
+    )
 }
 
 private val tileSizes = listOf(168.dp, 112.dp, 78.dp)
@@ -443,7 +492,7 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
             dialog = ""
             vm.rename(n)
             if (mode == Tool.DELETE && selected.isNotEmpty()) vm.delete()
-            vm.export(false, nav::job)
+            vm.export(mode, false, nav::job)
         }, { dialog = "" })
     }
     val marked = mode == Tool.DELETE
@@ -487,7 +536,7 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
                                     LabeledAction(Ic.Delete, "Delete", vm::delete)
                                     LabeledAction(Ic.DuplicatePages, "Duplicate", vm::duplicate)
                                     LabeledAction(Ic.MoveTo, "Move to", { dialog = "move" })
-                                    LabeledAction(Ic.ExtractPages, "Extract", { vm.export(true, nav::job) }, !vm.busy)
+                                    LabeledAction(Ic.ExtractPages, "Extract", { vm.export(Tool.EXTRACT, true, nav::job) }, !vm.busy)
                                     if (selected.size == 1) LabeledAction(Ic.Replace, "Replace", { vm.beginInsert(true); pick() })
                                 }
                                 LabeledAction(Ic.AddBlank, "Blank page", vm::insertBlank)

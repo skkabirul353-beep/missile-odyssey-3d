@@ -128,6 +128,7 @@ import com.pdfmaster.docs.ui.FilesRoute
 import com.pdfmaster.docs.ui.HomeRoute
 import com.pdfmaster.docs.ui.Inbox
 import com.pdfmaster.docs.ui.JobRoute
+import com.pdfmaster.docs.work.JobNotices
 import com.pdfmaster.docs.ui.LanguagesRoute
 import com.pdfmaster.docs.ui.LicencesRoute
 import com.pdfmaster.docs.ui.LocalNavigator
@@ -189,6 +190,7 @@ import kotlinx.coroutines.launch
 /** One-time request of a screen or another app that the shell has to carry out. */
 sealed interface Order {
     data class View(val docId: String) : Order
+    data class Result(val batch: String) : Order
     data object Pictures : Order
     data class Start(val intent: Intent) : Order
     data class SaveOne(val name: String, val mime: String) : Order
@@ -228,6 +230,10 @@ class ShellViewModel @Inject constructor(
     /** Documents and pictures handed over by another app. Only content links are accepted, never file paths. */
     @Suppress("DEPRECATION")
     fun receive(intent: Intent) {
+        if (intent.action == JobNotices.SHOW_JOB) {
+            intent.getStringExtra(JobNotices.BATCH)?.let { order = Order.Result(it) }
+            return
+        }
         val uris = when (intent.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             Intent.ACTION_SEND -> listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
@@ -344,6 +350,7 @@ fun Shell(vm: ShellViewModel) {
         try {
             when (o) {
                 is Order.View -> nav.viewer(o.docId)
+                is Order.Result -> nav.job(o.batch)
                 Order.Pictures -> nav.tool(Tool.IMAGES, incoming = true)
                 is Order.Start -> currentContext.startActivity(o.intent)
                 is Order.SaveOne -> saveOne.launch(
