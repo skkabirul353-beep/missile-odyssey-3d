@@ -1,6 +1,6 @@
 # Known limitations
 
-Date: 1 January 2027.
+Date: 2 January 2027.
 
 ## State of the app
 
@@ -8,6 +8,12 @@ Date: 1 January 2027.
 * The camera was only tried with the emulator's simulated scene, never with paper.
 * Pinch zoom, moving pages by dragging, handwritten signatures, ads and the consent form have not been tried by hand.
 * The release files are unsigned. There is no store material.
+
+## Design
+
+* Colours, blur and smoothness were never judged on a real display. Frame rates are not known.
+* Blur behind dialogs and sheets depends on the phone. Live blur below the navigation needs Android 12.
+* The icon on the home screen of the phone stays blue in every theme.
 
 ## Text recognition
 

@@ -10,7 +10,7 @@
 | 4 Theme Studio | Preview, Apply, custom theme | Done |
 | 5 Everywhere | Navigation, dialogs, sheets, editors, settings | Done |
 | 6 Sizes | Small phone, large text, tablet, landscape | Done |
-| 7 Tests, corrections, build | [UI_TEST_REPORT.md](UI_TEST_REPORT.md) | @PHASE7@ |
+| 7 Tests, corrections, build | [UI_TEST_REPORT.md](UI_TEST_REPORT.md) | Done on emulator and development machine |
 
 ## Glass design, 2 January 2027
 

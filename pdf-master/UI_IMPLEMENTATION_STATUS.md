@@ -25,7 +25,7 @@ Nothing was tried on a real device yet.
 | Split, Compress, stamps | small phone, tablet; some also the others | Compress | Split, Compress, Watermark: phone | splitsCompressesAndStamps, compressesPictures |
 | Pages per sheet, Booklet | small phone, tablet; pages per sheet: all four | – | Phone | putsSeveralPagesOnOneSheet |
 | Images to PDF, Scan, ID cards | small phone, tablet | – | Phone | picturesBecomeAPdf, scansWithTheCamera, laysOutIdCards |
-| Crop, Grayscale, Blank PDF | small phone, tablet | – | Crop, Grayscale: phone | cropsGraysAndCreatesBlankPages, cropsAPicture |
+| Crop, Grayscale, Blank PDF | small phone, tablet | – | Crop, result of Grayscale: phone | cropsGraysAndCreatesBlankPages, cropsAPicture |
 | OCR, Searchable PDF | small phone, tablet | – | Phone | readsEnglishFromAScan, makesAScanSearchable |
 | Protect, Unlock | small phone, tablet | – | Phone | protectsAndUnlocks |
 | Repair, Metadata, Properties, Batch | small phone, tablet | – | Repair, Batch: phone | repairsADamagedFile, editsDocumentProperties, batchWorksOnSeveralFiles |

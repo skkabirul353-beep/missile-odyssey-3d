@@ -1,25 +1,49 @@
 # UI test report
 
-Tests of the redesign, 1 January 2027. Only runs that really happened are listed. Results from before the redesign are in [TEST_REPORT.md](TEST_REPORT.md).
+State of 2 January 2027, design with colour themes. Only runs that really happened are listed. Results from before the redesign are in
+[TEST_REPORT.md](TEST_REPORT.md).
 
-**No real phone or tablet was used.** Device tests ran on Android 14 emulators without hardware acceleration and without Google Play services.
+**No real phone or tablet was used.** Device tests ran on Android 14 emulators without hardware acceleration and without Google Play
+services.
 
 ## Results
 
 | Check | Result |
 |---|---|
 | Unit tests, `core/domain` | 50 of 50 passed |
-| Engine tests on the emulator, `core/engine` | 42 of 42 passed, including crop, grayscale, repair, blank PDF and watermark fonts |
-| App tests on the emulator, `AppTest` | 30 of 30 passed, see the note on two of them |
-| The same app tests on the development machine | 15 passed, 15 skipped because they need a device |
-| Screens in four sizes, `ScreensTest` | 4 of 4 passed |
-| Android lint | 0 errors, 29 warnings, 7 hints |
-| Debug APK, release APK, release bundle | Built. The release files are unsigned and were not started after the redesign |
+| Contrast and colour tests, `GlassContrastTest` | 5 of 5 passed: 9 themes light and dark, 150 custom mixes light and dark |
+| Screens in four sizes and in all looks, `ScreensTest` | 5 of 5 passed |
+| App tests on the development machine, `AppTest` | 19 passed, 15 skipped because they need a device |
+| App tests on the emulator | 34 of 34 passed, five of them only when repeated, see below |
+| Android lint | 0 errors, 31 warnings, 7 hints |
+| Engine tests on the emulator, `core/engine` | Not repeated, the engine did not change. 42 of 42 passed on 1 January |
+| Debug APK | Built |
+| Release APK, release bundle | Built on 2 January. Unsigned, not started on a device |
 
-Two app tests did not pass at the first try:
+App tests that needed a second run:
 
-* `makesAScanSearchable`: the job had finished, but Android stopped the app because the slow emulator took 15 seconds to draw the next screen. Every new screen takes 7 to 25 seconds there. Passed when repeated.
-* `scansWithTheCamera`: the emulator’s camera stopped after the live picture had worked. The app said so and offered to try again. Passed when repeated alone.
+* `scansWithTheCamera`: the camera of the emulator stopped delivering pictures, as on 1 January. Passed when repeated alone.
+* `repairsADamagedFile`, `homeFindsToolsAndKeepsFavorites`: Android ended the app because the emulator was too slow, once while it waited
+  for the answer to a stopped background job after the test with 1000 pages, once while Google’s consent library started the system’s
+  web view for more than ten seconds on the main thread. Three emulators shared four processor cores at that time. How long the web
+  view needs at the first start of a real phone has to be measured.
+* `cropsGraysAndCreatesBlankPages`, `singlePurposePageTools`: the connection to the emulator was cut by a restart of its debug service.
+
+## Themes
+
+| Required check | How |
+|---|---|
+| Selection of every theme, live preview, Apply | `everyThemeIsPreviewedAppliedAndRemembered`: chooses all nine on the real screen. The preview must not change the app before Apply. Also run with animations on, so that the fade between themes was part of it |
+| Still there after a restart | The same test closes the app screen and opens it again. Separately, the whole app was stopped by Android and started new: Aurora Violet and Dark were still there |
+| Light, dark, system | Light and dark chosen in Theme Studio and in the settings. “System default” was only checked with the phone in light and, by picture, in dark |
+| Custom theme | `customThemeIsMixedAndRemembered`: four colours, one mixed by hue, gradient, transparency, Apply, reopen, Start over |
+| Navigation, viewer, annotation editor, tool, files, settings in every theme | `everyTheme`: 18 looks × 6 screens open while the app runs, with names and touch sizes checked |
+| Readability | `GlassContrastTest`, see [ACCESSIBILITY_THEME_REPORT.md](ACCESSIBILITY_THEME_REPORT.md) |
+| Dialogs, sheets, menus | By eye in a light and a dark theme |
+| Tablet, small phone, large text, landscape | `ScreensTest` and by eye |
+| Simple devices | Code path only. See [GLASS_PERFORMANCE_REPORT.md](GLASS_PERFORMANCE_REPORT.md) |
+
+Live blur was seen in pictures made with Android’s own renderer. The blur behind dialogs and sheets needs a phone and was not seen yet.
 
 ## Screens in four sizes
 
@@ -34,7 +58,7 @@ Two app tests did not pass at the first try:
 
 PDFium does not run there, so pages are drawn by another program. PDFium itself is covered by the engine tests.
 
-About 60 pictures were also looked at by eye: phone in light and dark, tablet, small phone, large text and landscape.
+About 60 pictures of the themes were also looked at by eye: all 18 looks of Home, and the other screens in a mix of themes and sizes.
 
 ## Requirements and how they were checked
 
@@ -50,9 +74,21 @@ About 60 pictures were also looked at by eye: phone in light and dark, tablet, s
 | Crop | `cropsGraysAndCreatesBlankPages`, `cropsAPicture`: the frame is dragged and the result measured |
 | Dark and light, tablet | `ScreensTest` and by eye |
 | Large PDFs | `longDocumentsStayUsable`: a file with 1000 pages in pages per sheet, organizer and viewer |
-| Accessibility | Names, touch sizes and text at 150 % by test; contrast calculated, see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
+| Accessibility | Names, touch sizes and text at 150 % by test; contrast calculated, see [ACCESSIBILITY_THEME_REPORT.md](ACCESSIBILITY_THEME_REPORT.md) |
 
 ## Problems found and fixed
+
+With the themes:
+
+| Problem | Effect |
+|---|---|
+| Text in the middle of a light was below 7 : 1 in every dark theme | Lights now become calmer until text is clear |
+| Two groups of tools had almost the same colour in Cosmic Indigo | Colours keep a distance |
+| The choices for Custom opened below the screen | They scroll into view |
+| Captions in the preview were cut off on small phones and with large text | The preview shows fewer parts there |
+| The page behind sheets shone through where the phone cannot blur | Sheets are denser there |
+
+Before:
 
 | Problem | Effect |
 |---|---|

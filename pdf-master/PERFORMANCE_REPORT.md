@@ -37,6 +37,10 @@ Largest memory use: 54 MB Java heap and 18 MB native heap; in the third run 38 M
 
 From the bundle, Google Play sends each phone only the code for its own processor, so downloads are smaller than these files.
 
+## Design
+
+See [GLASS_PERFORMANCE_REPORT.md](GLASS_PERFORMANCE_REPORT.md).
+
 ## Open
 
 * Measurements on a low-end and a current phone

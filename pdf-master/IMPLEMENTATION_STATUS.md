@@ -1,6 +1,6 @@
 # Implementation status
 
-Date: 1 January 2027.
+Date: 2 January 2027.
 
 ## Summary
 
@@ -8,14 +8,19 @@ Date: 1 January 2027.
 |---|---|
 | Layout logic (`core/domain`) | Done. 50 unit tests passed |
 | Engine (`core/engine`) | Done for all 34 tools. 42 tests passed on an Android 14 emulator |
-| App (`app`) | Redesigned. 30 tests of the real screens passed on the same emulator; all tools were also checked in several screen sizes |
+| App (`app`) | Redesigned, with colour themes. 34 app tests passed on the emulator; all tools were also checked in several screen sizes |
 | Debug APK | Built, 69 MB |
 | Release APK and AAB | Built, **unsigned** |
 | Real phone | **Not tested.** Until then the app does not count as complete |
 
 Details per feature: `FEATURE_MATRIX.md`. Test details: `UI_TEST_REPORT.md`; before the redesign: `TEST_REPORT.md`.
 
-## Done in this step
+## Done on 2 January 2027
+
+* Nine colour themes with light and dark sides, Theme Studio, own colours; lighter glass in the whole app. See `THEME_ARCHITECTURE.md`.
+* No function was removed. Engine and processing did not change.
+
+## Done on 1 January 2027
 
 * New design for the whole app: own logo and icons, Home with all tools, catalogue, files, settings, viewer, annotation editor,
   one screen per tool, result screen, tablet layouts, light and dark.

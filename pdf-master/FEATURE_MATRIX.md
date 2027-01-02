@@ -1,6 +1,6 @@
 # Feature matrix
 
-Date: 1 January 2027.
+Date: 2 January 2027.
 
 | Status | Meaning |
 |---|---|
@@ -44,5 +44,6 @@ The app builds, installs and runs on an Android 14 emulator. **No feature was us
 | Projects, autosave, recovery | VERIFIED | — | Works after a restart of the screen | unfinishedWorkSurvives | Tested with the page organizer |
 | Job queue, cancel, continue | TESTED | VERIFIED | Jobs run and report; the cancel button leaves no file behind | aCanceledJobLeavesNothing, all tool tests; engine: cancellationLeavesNothingBehind, existingFilesAreNeverOverwritten | Continuing after a process kill not operated by a test |
 | Advertisements and consent | IMPLEMENTED | — | Starts without errors when no ad can load | None | Never seen with a real or test ad: the emulator has no Google Play services. Needs AdMob IDs |
+| Color themes, Theme Studio | VERIFIED | — | Nine themes, light and dark, preview, Apply, own colors | everyThemeIsPreviewedAppliedAndRemembered, customThemeIsMixedAndRemembered, solidSurfacesAreRemembered | Blur behind dialogs not seen on a phone |
 | Dark mode, tablets, foldables, small phones | VERIFIED | — | All tools on a small phone and a tablet; main screens on a foldable in dark | ScreensTest | No real tablet or foldable |
 | Accessibility | TESTED | — | Every control has a name and is at least 48 dp; text at 150 %; calculated contrast | ScreensTest | TalkBack untested |
