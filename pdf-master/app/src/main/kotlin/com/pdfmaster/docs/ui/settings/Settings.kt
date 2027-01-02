@@ -267,7 +267,7 @@ fun LanguagesScreen(vm: SettingsViewModel = hiltViewModel()) {
                         Text(OcrLanguages.displayName(l), style = MaterialTheme.typography.titleSmall)
                         Text(if (l in OcrLanguages.BUNDLED) "Included" else "Added by you", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (l !in OcrLanguages.BUNDLED) ActionIcon(Ic.Delete, "Remove ${OcrLanguages.displayName(l)}", { vm.removeLanguage(l) })
+                    if (l !in OcrLanguages.BUNDLED) ActionIcon(Ic.Delete, "Remove ${OcrLanguages.displayName(l)}", { vm.removeLanguage(l) }, enabled = !vm.busy)
                 }
             }
         }

@@ -585,6 +585,7 @@ class FeatureTest : AppTestBase() {
 
     @Test fun addsALanguageFile() {
         assumeFalse("Needs a device", onHost)
+        File(app.filesDir, "ocr/tessdata/fra.traineddata").delete() // left over from a canceled run
         val file = File(parts.storage.share, "test/fra.traineddata").apply { parentFile!!.mkdirs() }
         val assets = app.assets
         val dir = listOf("tessdata", "ocr", "").first { d -> assets.list(d).orEmpty().any { it.endsWith("eng.traineddata") } }
@@ -597,9 +598,9 @@ class FeatureTest : AppTestBase() {
         wait("Add a language")
         ui.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Choose file"))
         tap("Choose file")
-        ui.waitUntilAtLeastOneExists(hasText("French"), 60_000)
+        ui.waitUntilAtLeastOneExists(hasText("French (fra)"), 60_000)
         wait("Added by you")
-        icon("Remove French")
+        icon("Remove French (fra)")
         ui.waitUntilDoesNotExist(hasText("Added by you"), 30_000)
     }
 

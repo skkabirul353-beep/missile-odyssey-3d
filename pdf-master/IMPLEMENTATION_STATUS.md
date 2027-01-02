@@ -6,16 +6,28 @@ Date: 2 January 2027.
 
 | Part | State |
 |---|---|
-| Layout logic (`core/domain`) | Done. 50 unit tests passed |
-| Engine (`core/engine`) | Done for all 34 tools. 42 tests passed on an Android 14 emulator |
-| App (`app`) | Redesigned, with colour themes. 34 app tests passed on the emulator; all tools were also checked in several screen sizes |
+| Layout logic (`core/domain`) | Done. 54 unit tests passed |
+| Engine (`core/engine`) | Done for all 34 tools. 47 tests passed on an Android 14 emulator |
+| App (`app`) | Phase 1 of the roadmap done. 67 app tests passed on the emulator; all tools were also checked in several screen sizes |
 | Debug APK | Built, 69 MB |
 | Release APK and AAB | Built, **unsigned** |
 | Real phone | **Not tested.** Until then the app does not count as complete |
 
 Details per feature: `FEATURE_MATRIX.md`. Test details: `UI_TEST_REPORT.md`; before the redesign: `TEST_REPORT.md`.
 
-## Done on 2 January 2027
+## Phase 1: existing features completed (2 January 2027)
+
+* A copy of a protected document stays protected. This was the most serious error found by the audit.
+* Annotations are saved as real PDF annotations and can be changed again later.
+* Long jobs run as a foreground service with a notification.
+* Functions that only had code until now are operated by tests. These tests found two functions that did not work at all: “Edit details” in
+  Document Properties, and adding a recognition language from a file. Both are corrected.
+* Bouncy Castle 1.87. Details: [CHANGELOG.md](CHANGELOG.md).
+* Moved to Phase 8: language packs through Google Play, because they need the Play Console.
+
+Phase 2 (forms, printing, links) waits for the owner's approval.
+
+## Colour themes (2 January 2027)
 
 * Nine colour themes with light and dark sides, Theme Studio, own colours; lighter glass in the whole app. See `THEME_ARCHITECTURE.md`.
 * No function was removed. Engine and processing did not change.
@@ -30,11 +42,11 @@ Details per feature: `FEATURE_MATRIX.md`. Test details: `UI_TEST_REPORT.md`; bef
 
 ## Next steps
 
-1. Try the debug APK on a real phone: camera, pinch zoom, dragging, signature, speed.
+1. Try the debug APK on a real phone: camera, pinch zoom, dragging, signature, long jobs, speed. Open an annotated PDF in another PDF app.
 2. Check test ads and the consent form on a device with Google Play services.
 3. TalkBack; layout on a real tablet.
 4. Move visible text to string resources, as a base for translations.
-5. Optional OCR languages through Google Play asset packs.
+5. Phases 2 to 8 of [FEATURE_IMPLEMENTATION_ROADMAP.md](FEATURE_IMPLEMENTATION_ROADMAP.md), each after approval.
 6. Sign the release with the owner's key and use the internal test track.
 
 ## Needed from the owner before release

@@ -1,33 +1,49 @@
 # UI test report
 
-State of 2 January 2027, design with colour themes. Only runs that really happened are listed. Results from before the redesign are in
+State of 2 January 2027, after Phase 1. Only runs that really happened are listed. Results from before the redesign are in
 [TEST_REPORT.md](TEST_REPORT.md).
 
 **No real phone or tablet was used.** Device tests ran on Android 14 emulators without hardware acceleration and without Google Play
 services.
 
-## Results
+## Results after Phase 1
 
 | Check | Result |
 |---|---|
-| Unit tests, `core/domain` | 50 of 50 passed |
-| Contrast and colour tests, `GlassContrastTest` | 5 of 5 passed: 9 themes light and dark, 150 custom mixes light and dark |
-| Screens in four sizes and in all looks, `ScreensTest` | 5 of 5 passed |
-| App tests on the development machine, `AppTest` | 19 passed, 15 skipped because they need a device |
-| App tests on the emulator | 34 of 34 passed, five of them only when repeated, see below |
-| Android lint | 0 errors, 31 warnings, 7 hints |
-| Engine tests on the emulator, `core/engine` | Not repeated, the engine did not change. 42 of 42 passed on 1 January |
-| Debug APK | Built |
-| Release APK, release bundle | Built on 2 January. Unsigned, not started on a device |
+| Unit tests, `core/domain` | 54 of 54 passed |
+| Engine tests on the emulator, `EngineTest` | 47 of 47 passed in one run |
+| App tests on the emulator, `AppTest` | 34 of 34 passed in one run |
+| App tests on the emulator, `SafetyTest`: passwords, protected projects, long work | 7 of 7 passed in one run |
+| App tests on the emulator, `FeatureTest`: functions that had no test before | 26 of 26 passed, three of them only after a correction, see below |
+| Contrast and colour tests, `GlassContrastTest` | 5 of 5 passed |
+| Screens in four sizes, `ScreensTest` | 5 passed, 1 skipped, which only makes pictures |
+| All app tests on the development machine | 80 tests: 50 passed, 30 skipped because they need a device |
+| Android lint | @LINT@ |
+| Debug APK, release APK, release bundle | Built. The release files are unsigned and were not started on a device |
 
-App tests that needed a second run:
+`FeatureTest` ran once completely, and 23 of 26 tests passed. Of the other three:
 
-* `scansWithTheCamera`: the camera of the emulator stopped delivering pictures, as on 1 January. Passed when repeated alone.
-* `repairsADamagedFile`, `homeFindsToolsAndKeepsFavorites`: Android ended the app because the emulator was too slow, once while it waited
-  for the answer to a stopped background job after the test with 1000 pages, once while Google’s consent library started the system’s
-  web view for more than ten seconds on the main thread. Three emulators shared four processor cores at that time. How long the web
-  view needs at the first start of a real phone has to be measured.
-* `cropsGraysAndCreatesBlankPages`, `singlePurposePageTools`: the connection to the emulator was cut by a restart of its debug service.
+| Test | Cause | Afterwards |
+|---|---|---|
+| addsALanguageFile | **Error in the app**: the temporary file had a name that Android refuses. Adding a language never worked. Then the test looked for “French”, while the app writes “French (fra)” | App and test corrected, passed |
+| everyAnnotationToolWorksAndCanBeChangedLater | Error in the test: the page moves when the bar for a tool appears, so the eraser touched an empty place | Test corrected, passed |
+| sortsFiltersAndFindsFiles | Error in the test: two files in one line were read in the wrong order | Test corrected, passed |
+
+The 23 tests were not repeated after these corrections, apart from showsAndClearsProperties and signsAndKeepsTheSignature.
+
+An earlier run of `scansWithTheCamera` failed because the camera of the emulator delivered no picture. The app said so correctly. The test
+now presses the shutter again after this message, up to five times.
+
+Errors of the app that the new tests found: adding a language file, “Edit details” in Document Properties without effect, and
+Grayscale leaving editable annotations in colour. All three are corrected.
+
+What the tests imitate: the end of the app in workContinuesAfterTheAppWasEnded (the job is left marked as running), and the French
+language file (the English model under that name).
+
+## Results before Phase 1
+
+Design with colour themes, morning of 2 January 2027: 50 unit tests, 42 engine tests and 34 app tests passed, five of the app tests only when
+repeated, because the emulator was too slow or its camera stopped.
 
 ## Themes
 
@@ -67,9 +83,9 @@ About 60 pictures of the themes were also looked at by eye: all 18 looks of Home
 | Home usability, finding tools, search | `homeFindsToolsAndKeepsFavorites`: all 34 tools on Home, search by everyday words, favorites survive a restart |
 | Navigation | `toolsForPagesOpen`, `otherToolsOpen`: every tool opens and leads back |
 | Preview size | By eye in all sizes |
-| Zoom | Code review only. Pinch and double tap were not operated |
-| Annotation | `drawsOnAPage`: a pen stroke becomes part of the page. Other tools: engine test `annotationsLandWhereDrawn` |
-| Page organizer | `organizesPages`, `singlePurposePageTools`, `unfinishedWorkSurvives` |
+| Viewer | `readsWithAllViewerControls`: contents, thumbnails, go to page, page by page, fit, full screen, share. Double tap and pinch are operated, but the size afterwards is not measured. `selectsAndCopiesText` |
+| Annotation | `everyAnnotationToolWorksAndCanBeChangedLater`: all tools, saved, opened again and changed. `drawsOnAPage`, `signsAndKeepsTheSignature` |
+| Page organizer | `organizesPages`, `singlePurposePageTools`, `unfinishedWorkSurvives`, `duplicatesInsertsAndReplacesPages`, `movesAPageWithTheFinger` |
 | Pages per sheet | `putsSeveralPagesOnOneSheet` and five engine tests |
 | Crop | `cropsGraysAndCreatesBlankPages`, `cropsAPicture`: the frame is dragged and the result measured |
 | Dark and light, tablet | `ScreensTest` and by eye |
@@ -103,6 +119,8 @@ Before:
 
 * Any real device, Android versions other than 14
 * TalkBack
-* Pinch zoom, moving pages by dragging, a signature drawn by hand
+* Pinch zoom, dragging and drawing with a real finger
+* Annotated files in other PDF apps
+* Android stopping a long job by itself
 * The camera with real paper
 * Ads and the consent form
