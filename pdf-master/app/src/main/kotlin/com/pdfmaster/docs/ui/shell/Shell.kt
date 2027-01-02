@@ -1,5 +1,50 @@
 package com.pdfmaster.docs.ui.shell
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import com.pdfmaster.docs.ui.components.LocalDock
+import com.pdfmaster.docs.ui.components.shrink
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassScene
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.backdrop
+import com.pdfmaster.docs.ui.theme.extra
+import com.pdfmaster.docs.ui.theme.glass
+import com.pdfmaster.docs.ui.theme.glassScene
+import com.pdfmaster.docs.ui.theme.rememberGlassScene
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -155,6 +200,7 @@ class ShellViewModel @Inject constructor(
     settings: SettingsStore,
 ) : ViewModel() {
     val theme = settings.theme
+    val solid = settings.solidSurfaces
     var message by mutableStateOf<UserMessage?>(null)
     var toast by mutableStateOf<String?>(null)
     var busy by mutableStateOf<String?>(null)
@@ -273,6 +319,7 @@ private class ShellNavigator(private val controller: () -> NavHostController, pr
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Shell(vm: ShellViewModel) {
     val controller = rememberNavController()
@@ -306,56 +353,87 @@ fun Shell(vm: ShellViewModel) {
     LaunchedEffect(vm.toast) { vm.toast?.let { snack.showSnackbar(it); vm.toast = null } }
 
     CompositionLocalProvider(LocalNavigator provides nav, LocalPdf provides vm.sessions) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        BoxWithConstraints(Modifier.fillMaxSize().backdrop()) {
             val wide = maxWidth >= Space.expanded
+            val bar = section != null && !wide
+            val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val dock = if (bar) below + NAV + Space.m + Space.s else below
+            val scene = rememberGlassScene()
             Row {
                 if (section != null && wide) SideRail(section, nav::section)
-                Column(Modifier.weight(1f)) {
-                    val bar = section != null && !wide
-                    Box(Modifier.weight(1f).then(if (bar) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) { Screens(controller, vm) }
-                    if (bar) BottomNavigationBar(section, nav::section)
-                }
+                // While a main screen is open, its content runs on below the floating bar.
+                Box(Modifier.weight(1f).then(if (bar) Modifier.glassScene(scene) else Modifier)) { CompositionLocalProvider(LocalDock provides dock, LocalBringIntoViewSpec provides aboveDock(if (bar) dock else 0.dp)) { Screens(controller, vm) } }
             }
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
+            AnimatedVisibility(bar, Modifier.align(Alignment.BottomCenter), fadeIn(tween(180)) + slideInVertically { it / 2 }, fadeOut(tween(120)) + slideOutVertically { it / 2 }) {
+                BottomNavigationBar(section, below, scene, nav::section)
+            }
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (bar) dock else 88.dp))
             vm.busy?.let { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f)), Alignment.Center) { LoadingState(it) } }
             vm.message?.let { MessageDialog(it) { vm.message = null } }
         }
     }
 }
 
+/** What gets the focus of a keyboard is scrolled to where the floating bar doesn’t cover it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BottomNavigationBar(current: Section?, onSelect: (Section) -> Unit) = Column {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
-        val c = MaterialTheme.colorScheme
-        for (s in Section.entries) NavigationBarItem(
-            s == current, { onSelect(s) }, { Icon(if (s == current) s.on else s.off, null) }, label = { Text(s.label) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = c.primary, selectedTextColor = c.primary, indicatorColor = c.primaryContainer, unselectedIconColor = c.onSurfaceVariant, unselectedTextColor = c.onSurfaceVariant,
-            ),
-        )
+private fun aboveDock(dock: Dp): BringIntoViewSpec {
+    val covered = with(LocalDensity.current) { dock.toPx() }
+    return remember(covered) { object : BringIntoViewSpec { override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val end = (containerSize - covered).coerceAtLeast(size)
+        return if (offset >= 0 && offset + size <= end) 0f else if (offset < 0) offset else offset + size - end
+    } } }
+}
+
+private val NAV = 66.dp
+
+/** Floating glass with the four main screens. The mark below the chosen one slides to the next. */
+@Composable
+private fun BottomNavigationBar(current: Section?, below: Dp, scene: GlassScene?, onSelect: (Section) -> Unit) {
+    val base = MaterialTheme.extra.glass.baseEnd
+    // What scrolls below the bar fades out towards the edge of the screen.
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to base.copy(alpha = 0f), 0.6f to base.copy(alpha = 0.72f), 1f to base.copy(alpha = 0.94f))).padding(start = Space.l, end = Space.l, top = Space.l, bottom = below + Space.m), Alignment.Center) {
+        BoxWithConstraints(Modifier.widthIn(max = 460.dp).fillMaxWidth().height(NAV).glass(GlassShape.capsule, Glass.FLOAT, scene = scene).padding(5.dp)) {
+            val item = maxWidth / Section.entries.size
+            var last by remember { mutableIntStateOf(current?.ordinal ?: 0) }
+            LaunchedEffect(current) { current?.let { last = it.ordinal } }
+            val x by animateDpAsState(item * (current?.ordinal ?: last), spring(0.75f, 420f), label = "mark")
+            Box(Modifier.offset(x).width(item).fillMaxHeight().background(MaterialTheme.colorScheme.primary.copy(alpha = if (MaterialTheme.extra.dark) 0.20f else 0.12f), GlassShape.capsule))
+            Row(Modifier.selectableGroup()) { for (s in Section.entries) NavItem(s, s == current, Modifier.width(item).fillMaxHeight()) { onSelect(s) } }
+        }
     }
 }
 
 @Composable
-private fun SideRail(current: Section?, onSelect: (Section) -> Unit) = NavigationRail(
-    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    header = { Image(painterResource(R.drawable.ic_mark), null, Modifier.padding(vertical = Space.s).size(40.dp)) },
-) {
+private fun NavItem(s: Section, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    for (s in Section.entries) NavigationRailItem(
-        s == current, { onSelect(s) }, { Icon(if (s == current) s.on else s.off, null) }, Modifier.padding(vertical = Space.xs), label = { Text(s.label) },
-        colors = NavigationRailItemDefaults.colors(
-            selectedIconColor = c.primary, selectedTextColor = c.primary, indicatorColor = c.primaryContainer, unselectedIconColor = c.onSurfaceVariant, unselectedTextColor = c.onSurfaceVariant,
-        ),
-    )
+    val fg by animateColorAsState(if (on) c.primary else c.onSurface.copy(alpha = 0.82f), label = "ink")
+    val k by animateFloatAsState(if (on) 1.08f else 1f, spring(0.5f, 500f), label = "grow")
+    Column(modifier.clip(GlassShape.capsule).selectable(on, role = Role.Tab, onClick = onClick), Arrangement.Center, Alignment.CenterHorizontally) {
+        Icon(if (on) s.on else s.off, null, Modifier.size(24.dp).graphicsLayer { scaleX = k; scaleY = k }, tint = fg)
+        Text(s.label, Modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp), style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, autoSize = shrink(MaterialTheme.typography.labelSmall))
+    }
+}
+
+/** The same four places on tablets, as a glass column beside the content. */
+@Composable
+private fun SideRail(current: Section?, onSelect: (Section) -> Unit) = Column(
+    Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)).padding(start = Space.m, top = Space.m, bottom = Space.m).width(84.dp).fillMaxHeight()
+        .glass(GlassShape.panel, Glass.FLOAT).verticalScroll(rememberScrollState()).padding(vertical = Space.m, horizontal = 6.dp).selectableGroup(),
+    Arrangement.spacedBy(Space.xs), Alignment.CenterHorizontally,
+) {
+    Image(painterResource(R.drawable.ic_mark), null, Modifier.padding(bottom = Space.m).size(44.dp))
+    for (s in Section.entries) {
+        val on by animateColorAsState(MaterialTheme.colorScheme.primary.copy(alpha = if (s != current) 0f else if (MaterialTheme.extra.dark) 0.20f else 0.12f), label = "mark")
+        NavItem(s, s == current, Modifier.background(on, GlassShape.card).fillMaxWidth().height(64.dp)) { onSelect(s) }
+    }
 }
 
 @Composable
 private fun Screens(controller: NavHostController, shell: ShellViewModel) {
     NavHost(
-        controller, HomeRoute, enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 14 } }, exitTransition = { fadeOut(tween(120)) },
-        popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { it / 14 } },
+        controller, HomeRoute, enterTransition = { fadeIn(tween(200)) + scaleIn(tween(240), 0.97f) }, exitTransition = { fadeOut(tween(120)) },
+        popEnterTransition = { fadeIn(tween(180)) }, popExitTransition = { fadeOut(tween(140)) + scaleOut(tween(200), 0.97f) },
     ) {
         composable<HomeRoute> { HomeScreen(shell.ads, shell::open) }
         composable<ToolsRoute> { ToolsScreen() }

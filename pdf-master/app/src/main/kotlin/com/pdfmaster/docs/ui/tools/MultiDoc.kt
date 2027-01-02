@@ -1,5 +1,10 @@
 package com.pdfmaster.docs.ui.tools
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pdfmaster.docs.ui.components.formWidth
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -169,6 +174,9 @@ class DocListViewModel @Inject constructor(
         }
     }
 
+    /** Adds a document that the app already has. */
+    fun add(id: String) = addKnown(id, "").also { store() }
+
     private fun addKnown(id: String, range: String) {
         val k = next++
         items = items + DocItem(k, id, "Opening…", ItemState.Loading, range)
@@ -241,7 +249,7 @@ private fun DocItemRow(item: DocItem, vm: DocListViewModel, handle: (@Composable
     Panel(modifier) {
         Row(Modifier.padding(start = if (handle == null) Space.m else 0.dp, top = Space.s, bottom = Space.s), verticalAlignment = Alignment.CenterVertically) {
             handle?.invoke()
-            Box(Modifier.size(56.dp, 76.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(6.dp)), Alignment.Center) {
+            Box(Modifier.size(56.dp, 76.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)), Alignment.Center) {
                 when (val s = item.state) {
                     is ItemState.Ready -> PageImage(s.doc.file, 0, Modifier.fillMaxSize(), description = null)
                     ItemState.Loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -265,6 +273,17 @@ private fun DocItemRow(item: DocItem, vm: DocListViewModel, handle: (@Composable
             ActionIcon(Ic.Close, "Remove ${item.name}", { vm.remove(item.key) })
         }
         if (open && details != null) (item.state as? ItemState.Ready)?.let { details(it) }
+    }
+}
+
+/** Documents of the app that aren’t in the list yet; one tap adds each of them. */
+@Composable
+private fun RecentDocs(tool: ToolViewModel, vm: DocListViewModel) {
+    val recent by tool.recent.collectAsStateWithLifecycle()
+    val left = recent.filter { d -> vm.items.none { it.docId == d.id } }.take(6)
+    if (left.isNotEmpty()) Column(Modifier.formWidth(), Arrangement.spacedBy(Space.s)) {
+        SectionHeader("Add from recent documents")
+        for (d in left) DocumentRow(d, tool.documents, { vm.add(d.id) }) { Icon(Ic.Add, null, Modifier.padding(end = Space.m), tint = MaterialTheme.colorScheme.primary) }
     }
 }
 
@@ -293,9 +312,10 @@ fun MergeScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
         }, problem == null && vm.items.size > 1 && name.isNotBlank(), tool.busy)
     }) { p ->
         if (vm.items.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(p).padding(Space.l)) {
+            Column(Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState()).padding(Space.l).navigationBarsPadding()) {
                 ToolIntro(tool.tool) { PrimaryButton("Choose PDFs", add, icon = Ic.Add) }
                 Text("Add two or more documents. Put them in any order, and pick single pages from each of them if you like.", Modifier.fillMaxWidth().padding(Space.l), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                RecentDocs(tool, vm)
             }
             return@AppScaffold
         }
@@ -325,6 +345,7 @@ fun MergeScreen(tool: ToolViewModel, vm: DocListViewModel = hiltViewModel()) {
                         }
                     }
                     item(key = "add") { SecondaryButton("Add more files", add, Modifier.fillMaxWidth(), Ic.Add) }
+                    item(key = "recent") { RecentDocs(tool, vm) }
                     item(key = "name") { NameField(name, { name = it }) }
                     if (!wide && result.isNotEmpty()) {
                         item(key = "preview") { SectionHeader("Result", icon = Ic.Merge) { Text("Tap to enlarge", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }

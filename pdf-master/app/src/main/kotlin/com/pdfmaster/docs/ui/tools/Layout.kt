@@ -1,5 +1,7 @@
 package com.pdfmaster.docs.ui.tools
 
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,7 +104,7 @@ fun rangeTab(text: String, onChange: (String) -> Unit, count: Int, error: String
 
 /** Which document a form without a preview is about. */
 @Composable
-fun DocHeader(doc: WorkingDoc) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
+fun DocHeader(doc: WorkingDoc) = Row(Modifier.fillMaxWidth().glass(GlassShape.card).padding(Space.m), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
     Box(Modifier.size(72.dp, 96.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))) { PageImage(doc.file, 0, Modifier.fillMaxSize(), description = null) }
     Column {
         Text(doc.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -41,9 +41,12 @@ object Space {
     val expanded = 600.dp
 }
 
-/** One accent of a tool family: [ink] for icons and text on [soft], the container behind it. Contrast is at least 4.5:1. */
+/**
+ * One accent of a tool family: [ink] for text on [soft], the container behind it, with a contrast of at least 4.5:1.
+ * White icons stand on the gradient from [light] to [deep] with at least 3:1.
+ */
 @Immutable
-data class Accent(val ink: Color, val soft: Color)
+data class Accent(val ink: Color, val soft: Color, val light: Color, val deep: Color)
 
 /** Colours that Material's scheme has no role for. */
 @Immutable
@@ -54,7 +57,7 @@ data class ExtraColors(
     val secure: Accent,
     val enhance: Accent,
     val advanced: Accent,
-    /** Desk behind document pages. */
+    /** Shade over the backdrop where document pages lie. */
     val canvas: Color,
     /** Brand gradient of the quick actions. White text on both ends has a contrast of at least 5:1. */
     val heroStart: Color,
@@ -65,27 +68,33 @@ data class ExtraColors(
     val warning: Color,
     val warningContainer: Color,
     val onWarningContainer: Color,
+    val glass: GlassColors,
+    /** Ends of the gradient on main buttons and selected options. */
+    val actionStart: Color,
+    val actionEnd: Color,
     val dark: Boolean,
 )
 
-private val LightExtra = ExtraColors(
-    create = Accent(Color(0xFF1857C4), Color(0xFFE3EDFF)), edit = Accent(Color(0xFFB04A08), Color(0xFFFFEDDD)),
-    manage = Accent(Color(0xFF0A6F78), Color(0xFFDCF3F4)), secure = Accent(Color(0xFF2A6E3C), Color(0xFFE1F4E5)),
-    enhance = Accent(Color(0xFF6638C9), Color(0xFFEFE8FF)), advanced = Accent(Color(0xFFAB2E6B), Color(0xFFFDE7F1)),
-    canvas = Color(0xFFDFE5EF), heroStart = Color(0xFF1F5FE0), heroEnd = Color(0xFF0B2B6B), star = Color(0xFFC77700),
+internal val LightExtra = ExtraColors(
+    create = Accent(Color(0xFF1857C4), Color(0xFFE3EDFF), Color(0xFF3F83F8), Color(0xFF1746C2)), edit = Accent(Color(0xFFB04A08), Color(0xFFFFEDDD), Color(0xFFE8711A), Color(0xFFB8430A)),
+    manage = Accent(Color(0xFF0A6F78), Color(0xFFDCF3F4), Color(0xFF0E97A4), Color(0xFF09606D)), secure = Accent(Color(0xFF2A6E3C), Color(0xFFE1F4E5), Color(0xFF1D9A57), Color(0xFF0C6437)),
+    enhance = Accent(Color(0xFF6638C9), Color(0xFFEFE8FF), Color(0xFF8A63F0), Color(0xFF5529C4)), advanced = Accent(Color(0xFFAB2E6B), Color(0xFFFDE7F1), Color(0xFFDF4A8F), Color(0xFFA01D60)),
+    canvas = Color(0xA6CDD7E6), heroStart = Color(0xFF1F5FE0), heroEnd = Color(0xFF0B2B6B), star = Color(0xFFC77700),
     success = Color(0xFF067647), successContainer = Color(0xFFDDF6E8), warning = Color(0xFF93500A),
-    warningContainer = Color(0xFFFEF0C7), onWarningContainer = Color(0xFF6B3A05), dark = false,
+    warningContainer = Color(0xFFFEF0C7), onWarningContainer = Color(0xFF6B3A05),
+    glass = LightGlass, actionStart = Color(0xFF2A6AEA), actionEnd = Color(0xFF1244A8), dark = false,
 )
-private val DarkExtra = ExtraColors(
-    create = Accent(Color(0xFF93BEFF), Color(0xFF1A3157)), edit = Accent(Color(0xFFFFB878), Color(0xFF46301C)),
-    manage = Accent(Color(0xFF74D4DC), Color(0xFF143C44)), secure = Accent(Color(0xFF8ADB9C), Color(0xFF1B3D2A)),
-    enhance = Accent(Color(0xFFC3ACFF), Color(0xFF322A57)), advanced = Accent(Color(0xFFFFA3CB), Color(0xFF4A2439)),
-    canvas = Color(0xFF070D19), heroStart = Color(0xFF1C4FB8), heroEnd = Color(0xFF10264F), star = Color(0xFFFFC24D),
+internal val DarkExtra = ExtraColors(
+    create = Accent(Color(0xFF93BEFF), Color(0xFF1A3157), Color(0xFF3F83F8), Color(0xFF1746C2)), edit = Accent(Color(0xFFFFB878), Color(0xFF46301C), Color(0xFFE8711A), Color(0xFFB8430A)),
+    manage = Accent(Color(0xFF74D4DC), Color(0xFF143C44), Color(0xFF0E97A4), Color(0xFF09606D)), secure = Accent(Color(0xFF8ADB9C), Color(0xFF1B3D2A), Color(0xFF1D9A57), Color(0xFF0C6437)),
+    enhance = Accent(Color(0xFFC3ACFF), Color(0xFF322A57), Color(0xFF8A63F0), Color(0xFF5529C4)), advanced = Accent(Color(0xFFFFA3CB), Color(0xFF4A2439), Color(0xFFDF4A8F), Color(0xFFA01D60)),
+    canvas = Color(0x8C050A14), heroStart = Color(0xFF1C4FB8), heroEnd = Color(0xFF10264F), star = Color(0xFFFFC24D),
     success = Color(0xFF5FD9A0), successContainer = Color(0xFF12402C), warning = Color(0xFFFFC978),
-    warningContainer = Color(0xFF4A3410), onWarningContainer = Color(0xFFFFDFA3), dark = true,
+    warningContainer = Color(0xFF4A3410), onWarningContainer = Color(0xFFFFDFA3),
+    glass = DarkGlass, actionStart = Color(0xFFB4D2FF), actionEnd = Color(0xFF7FB1FA), dark = true,
 )
 
-private val LightScheme = lightColorScheme(
+internal val LightScheme = lightColorScheme(
     primary = Color(0xFF1349B0), onPrimary = Color.White, primaryContainer = Color(0xFFDDE8FF), onPrimaryContainer = Color(0xFF0A2C6E),
     secondary = Color(0xFF0A6DB0), onSecondary = Color.White, secondaryContainer = Color(0xFFDDEFFD), onSecondaryContainer = Color(0xFF07395C),
     tertiary = Color(0xFFB04A08), onTertiary = Color.White, tertiaryContainer = Color(0xFFFFE8D6), onTertiaryContainer = Color(0xFF5C2400),
@@ -97,7 +106,7 @@ private val LightScheme = lightColorScheme(
     inverseSurface = Color(0xFF14213A), inverseOnSurface = Color(0xFFF1F5FC), inversePrimary = Color(0xFF93BEFF),
     error = Color(0xFFB42318), onError = Color.White, errorContainer = Color(0xFFFEE4E2), onErrorContainer = Color(0xFF7A150D),
 )
-private val DarkScheme = darkColorScheme(
+internal val DarkScheme = darkColorScheme(
     primary = Color(0xFF93BEFF), onPrimary = Color(0xFF06245A), primaryContainer = Color(0xFF1E427F), onPrimaryContainer = Color(0xFFDDE8FF),
     secondary = Color(0xFF7CC8FF), onSecondary = Color(0xFF03304D), secondaryContainer = Color(0xFF15405F), onSecondaryContainer = Color(0xFFDDEFFD),
     tertiary = Color(0xFFFFB878), onTertiary = Color(0xFF4A2000), tertiaryContainer = Color(0xFF5E3212), onTertiaryContainer = Color(0xFFFFE8D6),
@@ -131,13 +140,16 @@ private val LocalExtra = staticCompositionLocalOf { LightExtra }
 val MaterialTheme.extra: ExtraColors
     @Composable @ReadOnlyComposable get() = LocalExtra.current
 
+/** With [solid] all surfaces are opaque. */
 @Composable
-fun PdfMasterTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalExtra provides if (dark) DarkExtra else LightExtra) {
+fun PdfMasterTheme(dark: Boolean = isSystemInDarkTheme(), solid: Boolean = false, content: @Composable () -> Unit) {
+    val extra = if (dark) DarkExtra else LightExtra
+    val level = rememberGlassLevel(solid)
+    CompositionLocalProvider(LocalExtra provides extra, LocalGlass provides level, LocalBackdrop provides rememberBackdrop(extra.glass, level)) {
         MaterialTheme(
             colorScheme = if (dark) DarkScheme else LightScheme,
             typography = Type,
-            shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(22.dp), extraLarge = RoundedCornerShape(28.dp)),
+            shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(30.dp)),
         ) {
             // Text outside of a Surface would otherwise be black, also on the dark background.
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, content)

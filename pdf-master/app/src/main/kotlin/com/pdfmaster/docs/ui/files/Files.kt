@@ -1,5 +1,8 @@
 package com.pdfmaster.docs.ui.files
 
+import com.pdfmaster.docs.ui.components.GlassMenu
+import com.pdfmaster.docs.ui.components.LocalDock
+import com.pdfmaster.docs.ui.components.GlassTabs
 import androidx.compose.ui.platform.LocalConfiguration
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -163,26 +166,25 @@ fun FilesScreen(onOpen: (Uri) -> Unit, vm: FilesViewModel = hiltViewModel()) {
         ActionIcon(if (query == null) Ic.Search else Ic.Close, if (query == null) "Search files" else "Close search", { query = if (query == null) "" else null })
         Box {
             ActionIcon(Ic.Sort, "Sort", { menu = true })
-            DropdownMenu(menu, { menu = false }) { for (s in FileSort.entries) DropdownMenuItem({ Text(s.label, color = if (s == sort) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }, { sort = s; menu = false }) }
+            GlassMenu(menu, { menu = false }) { for (s in FileSort.entries) DropdownMenuItem({ Text(s.label, color = if (s == sort) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }, { sort = s; menu = false }) }
         }
         ActionIcon(if (asGrid == true) Ic.List else Ic.Grid, if (asGrid == true) "Show as list" else "Show as grid", { vm.showGrid(asGrid != true) })
         ActionIcon(Ic.FolderOpen, "Open a PDF from this device", pick)
     }) { p ->
-        Column(Modifier.fillMaxSize().padding(p)) {
+        Column(Modifier.fillMaxSize().padding(top = p.calculateTopPadding())) {
+            val inner = PaddingValues(start = Space.l, end = Space.l, top = Space.s, bottom = Space.l + LocalDock.current)
             query?.let { q ->
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 SearchBar(q, { query = it }, "Search files", Modifier.padding(horizontal = Space.l, vertical = Space.s).focusRequester(focus))
             }
-            PrimaryScrollableTabRow(tab.ordinal, edgePadding = Space.s, containerColor = MaterialTheme.colorScheme.background) {
-                for (t in FileTab.entries) Tab(t == tab, { tab = t }, text = { Text(t.label) })
-            }
+            GlassTabs(FileTab.entries, tab, { it.label }, { tab = it }, Modifier.padding(horizontal = Space.l, vertical = Space.xs))
             when {
                 all == null || asGrid == null -> LoadingState("Loading files…")
                 tab == FileTab.PROJECTS -> {
                     val shown = projects.filter { it.title.contains(query.orEmpty().trim(), true) }
                     if (shown.isEmpty()) EmptyState(Ic.Edit, "No projects", "Everything you edit is saved here automatically, so you can continue later.", Modifier.padding(top = 48.dp))
-                    else LazyVerticalGrid(GridCells.Adaptive(320.dp), contentPadding = PaddingValues(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    else LazyVerticalGrid(GridCells.Adaptive(320.dp), contentPadding = inner, horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                         items(shown, { it.id }) { pr ->
                             val t = toolOf(pr)
                             Panel(onClick = { nav.tool(t, projectId = pr.id) }) {
@@ -211,7 +213,7 @@ fun FilesScreen(onOpen: (Uri) -> Unit, vm: FilesViewModel = hiltViewModel()) {
                     else {
                         val open = { d: DocumentEntity -> if (tab == FileTab.TRASH) sheetId = d.id else if (d.isPdf) nav.viewer(d.id) else nav.openExternally(d.id) }
                         LazyVerticalGrid(
-                            if (asGrid == true) GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp >= 840) 190.dp else 136.dp) else GridCells.Adaptive(320.dp), Modifier.testTag("files"), contentPadding = PaddingValues(Space.l),
+                            if (asGrid == true) GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp >= 840) 190.dp else 136.dp) else GridCells.Adaptive(320.dp), Modifier.testTag("files"), contentPadding = inner,
                             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(docs, { it.id }, contentType = { asGrid }) { d ->

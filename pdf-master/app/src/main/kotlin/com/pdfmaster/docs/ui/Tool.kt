@@ -9,13 +9,15 @@ import com.pdfmaster.docs.ui.theme.ExtraColors
 import com.pdfmaster.docs.ui.theme.extra
 
 /** Tool families as the Home screen shows them. [short] fits on a chip. */
-enum class Category(val title: String, val short: String, val accent: (ExtraColors) -> Accent) {
-    CREATE("Create & Convert", "Create", { it.create }),
-    EDIT("Edit & Organize", "Edit", { it.edit }),
-    MANAGE("PDF Management", "Manage", { it.manage }),
-    SECURE("Security & Protection", "Security", { it.secure }),
-    ENHANCE("Document Enhancement", "Enhance", { it.enhance }),
-    ADVANCED("Advanced", "Advanced", { it.advanced }),
+enum class Category(val title: String, val short: String, private val glyph: () -> ImageVector, val accent: (ExtraColors) -> Accent) {
+    CREATE("Create & Convert", "Create", { Ic.Add }, { it.create }),
+    EDIT("Edit & Organize", "Edit", { Ic.Edit }, { it.edit }),
+    MANAGE("PDF Management", "Manage", { Ic.Batch }, { it.manage }),
+    SECURE("Security & Protection", "Security", { Ic.Shield }, { it.secure }),
+    ENHANCE("Document Enhancement", "Enhance", { Ic.Wand }, { it.enhance }),
+    ADVANCED("Advanced", "Advanced", { Ic.Tune }, { it.advanced });
+
+    val icon: ImageVector get() = glyph()
 }
 
 /**

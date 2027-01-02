@@ -1,5 +1,19 @@
 package com.pdfmaster.docs.ui.home
 
+import androidx.compose.foundation.layout.aspectRatio
+import com.pdfmaster.docs.ui.tools.DocThumb
+import com.pdfmaster.docs.ui.tools.describe
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.pdfmaster.docs.ui.components.BackButton
+import com.pdfmaster.docs.ui.components.LocalDock
+import com.pdfmaster.docs.ui.components.shrink
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.ui.platform.LocalConfiguration
 import android.net.Uri
 import android.provider.Settings
@@ -169,10 +183,11 @@ fun HomeScreen(ads: Ads, onOpen: (Uri) -> Unit, vm: HomeViewModel = hiltViewMode
             maxWidth < Space.expanded -> GridCells.Fixed(3)
             else -> GridCells.Adaptive(if (large) 168.dp else 136.dp)
         }
+        val phone = maxWidth < Space.expanded
         val side = if (maxWidth < Space.expanded) Space.l else Space.xl
         LazyVerticalGrid(
             cells, Modifier.widthIn(max = Space.wide).testTag("home"), grid,
-            contentPadding = PaddingValues(start = side, end = side, top = inset.calculateTopPadding() + Space.xs, bottom = inset.calculateBottomPadding() + Space.xl),
+            contentPadding = PaddingValues(start = side, end = side, top = inset.calculateTopPadding() + Space.xs, bottom = LocalDock.current + Space.l),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             wide("top") { Greeting(rail) { nav.open(SettingsRoute) } }
@@ -187,11 +202,15 @@ fun HomeScreen(ads: Ads, onOpen: (Uri) -> Unit, vm: HomeViewModel = hiltViewMode
                 return@LazyVerticalGrid
             }
             wide("quick") {
-                HeroCard {
-                    QuickActionCard("Open PDF", Ic.FolderOpen, Modifier.weight(1f), pick)
-                    QuickActionCard("Scan document", Ic.ScanDoc, Modifier.weight(1f)) { nav.tool(Tool.SCAN) }
-                    QuickActionCard("Images to PDF", Ic.ImagesToPdf, Modifier.weight(1f)) { nav.tool(Tool.IMAGES) }
-                    QuickActionCard("Recent documents", Ic.Recent, Modifier.weight(1f)) { nav.open(FilesRoute) }
+                val x = MaterialTheme.extra
+                val scan = @Composable { m: Modifier -> QuickActionCard("Scan document", Ic.ScanDoc, x.manage, m) { nav.tool(Tool.SCAN) } }
+                val images = @Composable { m: Modifier -> QuickActionCard("Images to PDF", Ic.ImagesToPdf, x.enhance, m) { nav.tool(Tool.IMAGES) } }
+                val latest = @Composable { m: Modifier -> QuickActionCard("Recent documents", Ic.Recent, x.edit, m) { nav.open(FilesRoute) } }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
+                    HeroCard("Open PDF", "Read, mark and edit a file from this device", Ic.FolderOpen, Modifier.weight(if (phone) 0.88f else 1.1f).fillMaxHeight(), pick)
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) { for (q in listOf(scan, images, latest)) q(Modifier.fillMaxWidth()) }
+                    // Wide screens have room to go on with the last document.
+                    if (!phone) recent?.firstOrNull()?.let { d -> LastOpened(d, vm.documents, Modifier.weight(1f).fillMaxHeight()) { if (d.isPdf) nav.viewer(d.id) else nav.openExternally(d.id) } }
                 }
             }
             active.firstOrNull()?.let { j ->
@@ -266,17 +285,29 @@ private suspend fun LazyGridState.scrollToFamily(c: Category) {
 }
 
 @Composable
-private fun Greeting(rail: Boolean, onSettings: () -> Unit) = Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Greeting(rail: Boolean, onSettings: () -> Unit) = Row(Modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
     // Beside the navigation rail, which carries the logo and the settings already, the greeting is enough.
     if (!rail) {
-        Image(painterResource(R.drawable.ic_mark), null, Modifier.size(42.dp))
-        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(52.dp).glass(RoundedCornerShape(17.dp)), Alignment.Center) { Image(painterResource(R.drawable.ic_mark), null, Modifier.size(38.dp)) }
+        Spacer(Modifier.width(Space.m))
     }
     Column(Modifier.weight(1f)) {
-        Text("PDF Master", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-        Text(if (LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 340) greeting() else "${greeting()}. What would you like to do?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("PDF Master", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(greeting(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 1, autoSize = shrink(MaterialTheme.typography.headlineMedium))
     }
-    if (!rail) ActionIcon(Ic.Settings, "Settings", onSettings)
+    if (!rail) BackButton(onSettings, Ic.Settings, "Settings")
+}
+
+@Composable
+private fun LastOpened(d: DocumentEntity, repo: DocumentRepository, modifier: Modifier, onOpen: () -> Unit) = Panel(modifier, onOpen) {
+    Row(Modifier.fillMaxSize().padding(Space.m), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
+        DocThumb(d, repo, Modifier.fillMaxHeight().aspectRatio(0.707f))
+        Column(Modifier.weight(1f)) {
+            Text("Last opened", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(d.name, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(describe(d).substringBeforeLast(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
@@ -293,9 +324,12 @@ private fun Unfinished(p: ProjectEntity, onClick: () -> Unit) = Panel(onClick = 
 
 @Composable
 private fun FamilyChip(c: Category, onClick: () -> Unit) {
-    val a = c.accent(MaterialTheme.extra)
-    Surface(onClick, Modifier.heightIn(min = 40.dp).semantics { contentDescription = "Go to ${c.title}" }, shape = RoundedCornerShape(50), color = a.soft, contentColor = a.ink) {
-        Box(Modifier.padding(horizontal = Space.l, vertical = 10.dp), Alignment.Center) { Text(c.short, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge) }
+    Row(
+        Modifier.heightIn(min = 44.dp).glass(GlassShape.capsule).clip(GlassShape.capsule).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Go to ${c.title}" }.padding(start = Space.m, end = Space.l),
+        Arrangement.spacedBy(Space.s), Alignment.CenterVertically,
+    ) {
+        Icon(c.icon, null, Modifier.size(19.dp), tint = c.accent(MaterialTheme.extra).ink)
+        Text(c.short, Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -314,11 +348,11 @@ fun ToolsScreen(vm: HomeViewModel = hiltViewModel()) {
     var only by rememberSaveable { mutableStateOf<Category?>(null) }
     BackHandler(query.isNotEmpty() || only != null) { if (query.isNotEmpty()) query = "" else only = null }
     AppScaffold("Tools", null) { p ->
-        Column(Modifier.fillMaxSize().padding(p), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().padding(top = p.calculateTopPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
             SearchBar(query, { query = it }, "Search tools", Modifier.padding(horizontal = Space.l).widthIn(max = Space.wide).testTag("toolsearch"))
             if (query.isBlank()) ChoiceRow(listOf(null) + Category.entries, only, { it?.short ?: "All" }, { only = it }, Modifier.padding(top = 10.dp).padding(horizontal = Space.l), scroll = true)
             LazyVerticalGrid(
-                GridCells.Adaptive(320.dp), Modifier.fillMaxSize().widthIn(max = Space.wide).testTag("tools"), contentPadding = PaddingValues(Space.l),
+                GridCells.Adaptive(320.dp), Modifier.fillMaxSize().widthIn(max = Space.wide).testTag("tools"), contentPadding = PaddingValues(start = Space.l, end = Space.l, top = Space.m, bottom = Space.l + LocalDock.current),
                 horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 if (query.isNotBlank()) found(query, favourites, nav::tool, vm::toggle)

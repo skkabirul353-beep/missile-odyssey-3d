@@ -1,5 +1,10 @@
 package com.pdfmaster.docs.ui.job
 
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.gestures.Orientation as DragDirection
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -270,10 +275,17 @@ private fun StateMark(icon: ImageVector, ink: Color, soft: Color) = Box(Modifier
 @Composable
 private fun SuccessResultCard(title: String, name: String?, facts: String?, onRename: (() -> Unit)?) {
     val grow = remember { Animatable(0.6f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, tween(260, easing = FastOutSlowInEasing)) }
-    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.extra.successContainer) {
+    val ring = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, spring(0.45f, 380f)) }
+    LaunchedEffect(Unit) { ring.animateTo(1f, tween(620, easing = FastOutSlowInEasing)) }
+    Box(Modifier.fillMaxWidth().glass(GlassShape.panel, wash = MaterialTheme.extra.success.copy(alpha = 0.13f))) {
         Row(Modifier.padding(Space.l), Arrangement.spacedBy(Space.m), Alignment.CenterVertically) {
-            Icon(Ic.CheckCircle, null, Modifier.size(40.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value }, MaterialTheme.extra.success)
+            val ink = MaterialTheme.extra.success
+            Box(Modifier.size(56.dp).drawBehind {
+                // A ring that opens once around the mark.
+                drawCircle(ink.copy(alpha = 0.28f * (1f - ring.value)), size.minDimension / 2 * (0.7f + 0.75f * ring.value), style = Stroke(3.dp.toPx()))
+                drawCircle(ink.copy(alpha = 0.14f))
+            }, Alignment.Center) { Icon(Ic.CheckCircle, null, Modifier.size(36.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value }, ink) }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (name != null) Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

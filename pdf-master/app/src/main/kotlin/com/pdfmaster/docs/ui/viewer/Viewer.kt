@@ -1,5 +1,19 @@
 package com.pdfmaster.docs.ui.viewer
 
+import com.pdfmaster.docs.ui.components.GlassMenu
+import com.pdfmaster.docs.ui.components.GlassSheet
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import com.pdfmaster.docs.ui.components.shrink
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.backdrop
+import com.pdfmaster.docs.ui.theme.glass
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.view.WindowManager
@@ -496,26 +510,24 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
     val below = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val colors = MaterialTheme.colorScheme
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.extra.canvas)) {
+    BoxWithConstraints(Modifier.fillMaxSize().backdrop().background(MaterialTheme.extra.canvas)) {
         val wide = maxWidth >= Space.expanded && maxHeight >= 480.dp
         Row {
             AnimatedVisibility(wide && side && !full) {
-                Row {
-                    SidePane(vm, doc, view, page, Modifier.width(212.dp).fillMaxHeight().background(colors.surfaceContainer).padding(top = above))
-                    VerticalDivider(color = colors.outlineVariant)
-                }
+                SidePane(vm, doc, view, page, Modifier.padding(start = Space.s, top = above + Space.s, bottom = below + Space.s).width(216.dp).fillMaxHeight().glass(GlassShape.panel, Glass.FLOAT).clip(GlassShape.panel))
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 PageArea(vm, doc, view, if (full) 0.dp else above + BAR, if (full) 0.dp else below + DOCK, bars::scrolled) { if (full) { full = false; bars.shown = true } else bars.shown = !bars.shown }
-                if (!full) Box(Modifier.fillMaxWidth().height(above).background(MaterialTheme.extra.canvas.copy(alpha = 0.9f)))
-                androidx.compose.animation.AnimatedVisibility(shown, Modifier.align(Alignment.TopCenter), slideInVertically { -it } + fadeIn(), slideOutVertically { -it } + fadeOut()) {
+                if (!full) Box(Modifier.fillMaxWidth().height(above).background(MaterialTheme.extra.glass.baseEnd.copy(alpha = 0.86f)))
+                androidx.compose.animation.AnimatedVisibility(shown, Modifier.align(Alignment.TopCenter).padding(top = above), slideInVertically { -it } + fadeIn(), slideOutVertically { -it } + fadeOut()) {
                     if (searchOpen) FindBar(vm, view) { searchOpen = false; vm.endSearch() }
-                    else AppBar(doc.name, nav::back) {
+                    else AppBar(nav::back) {
+                        Text(doc.name, Modifier.weight(1f).padding(horizontal = Space.xs).semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                         ActionIcon(Ic.Search, "Search", { searchOpen = true })
                         ActionIcon(Ic.Share, "Share", { nav.share(listOf(doc.docId)) })
                         Box {
                             ActionIcon(Ic.More, "More", { menu = true })
-                            DropdownMenu(menu, { menu = false }) {
+                            GlassMenu(menu, { menu = false }) {
                                 @Composable
                                 fun item(t: String, icon: ImageVector, f: () -> Unit) = DropdownMenuItem({ Text(t) }, { menu = false; f() }, leadingIcon = { Icon(icon, null) })
                                 item("Go to page", Ic.Range) { sheet = "goto" }
@@ -529,12 +541,12 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
                 val lift by animateDpAsState(if (shown) below + DOCK else below, label = "pill")
                 Pill("${page + 1} / ${view.sizes.size}", Modifier.align(Alignment.BottomCenter).padding(bottom = lift + Space.s)) { sheet = "goto" }
                 androidx.compose.animation.AnimatedVisibility(shown, Modifier.align(Alignment.BottomCenter), slideInVertically { it } + fadeIn(), slideOutVertically { it } + fadeOut()) {
-                    Surface(color = colors.surfaceContainer, shadowElevation = 8.dp) {
-                        Row(Modifier.fillMaxWidth().padding(bottom = below).height(DOCK).horizontalScroll(rememberScrollState()).padding(horizontal = Space.xs), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                    Box(Modifier.padding(start = Space.m, end = Space.m, bottom = below + Space.s).widthIn(max = 480.dp).glass(GlassShape.panel, Glass.FLOAT).clip(GlassShape.panel)) {
+                        Row(Modifier.fillMaxWidth().height(DOCK - Space.s).horizontalScroll(rememberScrollState()).padding(horizontal = Space.xs), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                             LabeledAction(Ic.Pages, "Pages", { if (wide) side = !side else sheet = "pages" }, selected = wide && side)
                             Box {
                                 LabeledAction(Ic.FitWidth, "View", { fit = true })
-                                DropdownMenu(fit, { fit = false }) {
+                                GlassMenu(fit, { fit = false }) {
                                     @Composable
                                     fun item(t: String, icon: ImageVector, f: () -> Unit) = DropdownMenuItem({ Text(t) }, { fit = false; f() }, leadingIcon = { Icon(icon, null) })
                                     item("Fit width", Ic.FitWidth) { view.fit(Fit.WIDTH) }
@@ -569,14 +581,14 @@ fun ViewerScreen(vm: ViewerViewModel = hiltViewModel()) {
         "goto" -> TextDialog("Go to page", "Page", "", "Go", { view.goTo(it.toInt() - 1); sheet = "" }, { sheet = "" }, number = true, validate = { t ->
             if (t.toIntOrNull()?.let { it in 1..view.sizes.size } == true) null else "Enter a number from 1 to ${view.sizes.size}"
         })
-        "pages" -> ModalBottomSheet({ sheet = "" }) { Thumbnails(doc, view, page, 104.dp, Modifier.fillMaxWidth()) { view.goTo(it); sheet = "" } }
-        "toc" -> ModalBottomSheet({ sheet = "" }) { Contents(vm.outline, Modifier.padding(bottom = Space.xl)) { view.goTo(it); sheet = "" } }
-        "tools" -> ModalBottomSheet({ sheet = "" }) { ToolPicker { t -> sheet = ""; nav.tool(t, doc.docId) } }
+        "pages" -> GlassSheet({ sheet = "" }) { Thumbnails(doc, view, page, 104.dp, Modifier.fillMaxWidth()) { view.goTo(it); sheet = "" } }
+        "toc" -> GlassSheet({ sheet = "" }) { Contents(vm.outline, Modifier.padding(bottom = Space.xl)) { view.goTo(it); sheet = "" } }
+        "tools" -> GlassSheet({ sheet = "" }) { ToolPicker { t -> sheet = ""; nav.tool(t, doc.docId) } }
     }
 }
 
-private val BAR = 56.dp
-private val DOCK = 64.dp
+private val BAR = 62.dp
+private val DOCK = 70.dp
 
 /** Bars leave while reading on and return when scrolling back. They stay for people who use a screen reader. */
 @Stable
@@ -628,39 +640,39 @@ private fun Contents(outline: List<OutlineEntry>, modifier: Modifier, onPage: (I
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The bar hovers over the document and leaves while reading on. */
 @Composable
-private fun AppBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) = androidx.compose.material3.TopAppBar(
-    { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
-    navigationIcon = { ActionIcon(Ic.Back, "Back", onBack) }, actions = { actions() }, expandedHeight = BAR,
-    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-)
+private fun AppBar(onBack: () -> Unit, content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.padding(horizontal = Space.s, vertical = Space.xs).fillMaxWidth().height(BAR - Space.s).glass(GlassShape.capsule, Glass.FLOAT).clip(GlassShape.capsule).padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+        ActionIcon(Ic.Back, "Back", onBack)
+        content()
+    }
 
 @Composable
 private fun FindBar(vm: ViewerViewModel, view: Viewport, onClose: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    AppBar("", onClose) {
-        TextField(
-            q, { q = it; vm.find(it, view.currentPage) }, Modifier.weightCompat().focusRequester(focus).testTag("search"), placeholder = { Text("Search in document") }, singleLine = true,
-            colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
-            supportingText = {
-                Text(when {
-                    q.isBlank() -> " "
-                    vm.hits.isNotEmpty() -> "${vm.hitIndex + 1} of ${vm.hits.size}" + if (vm.searching) ", searching…" else ""
-                    vm.searching -> "Searching, ${vm.searched} of ${view.sizes.size} pages"
-                    else -> "Nothing found. Scanned pages need “Searchable PDF” first."
-                })
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.step(1) }),
-        )
+    val c = MaterialTheme.colorScheme
+    AppBar(onClose) {
+        Column(Modifier.weight(1f).padding(horizontal = Space.xs)) {
+            BasicTextField(
+                q, { q = it; vm.find(it, view.currentPage) }, Modifier.fillMaxWidth().focusRequester(focus).testTag("search").semantics { contentDescription = "Search in document" },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { vm.step(1) }),
+            ) { field -> if (q.isEmpty()) Text("Search in document", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, maxLines = 1); field() }
+            val state = when {
+                q.isBlank() -> null
+                vm.hits.isNotEmpty() -> "${vm.hitIndex + 1} of ${vm.hits.size}" + if (vm.searching) ", searching…" else ""
+                vm.searching -> "Searching, ${vm.searched} of ${view.sizes.size} pages"
+                else -> "Nothing found. Scans need “Searchable PDF” first."
+            }
+            if (state != null) Text(state, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, autoSize = shrink(MaterialTheme.typography.labelSmall))
+        }
         ActionIcon(Ic.ChevronUp, "Previous result", { vm.step(-1) }, vm.hits.isNotEmpty())
         ActionIcon(Ic.ChevronDown, "Next result", { vm.step(1) }, vm.hits.isNotEmpty())
     }
 }
-
-private fun Modifier.weightCompat() = widthIn(min = 120.dp, max = 280.dp)
 
 @Composable
 private fun FullscreenEffect(on: Boolean) {

@@ -430,7 +430,7 @@ class AppTest : AppTestBase() {
         val star = hasContentDescription("Add ${Tool.BOOKLET.title} to favorites")
         val starred = hasContentDescription("Remove ${Tool.BOOKLET.title} from favorites")
         ui.onNodeWithTag("tools").performScrollToNode(star or starred)
-        if (ui.onAllNodes(star).fetchSemanticsNodes().isNotEmpty()) ui.onNode(star).performClick()
+        if (ui.onAllNodes(star).fetchSemanticsNodes().isNotEmpty()) ui.onNode(star).open()
         ui.waitUntilAtLeastOneExists(starred, 30_000)
         scenario!!.close()
         launch()
@@ -438,7 +438,7 @@ class AppTest : AppTestBase() {
         ui.onAllNodes(hasText("Tools") and hasClickAction()).onFirst().performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("tools"), 60_000)
         ui.onNodeWithTag("tools").performScrollToNode(starred)
-        ui.onAllNodes(starred).onFirst().performClick()
+        ui.onAllNodes(starred).onFirst().open()
     }
 
     @Test fun singlePurposePageTools() {

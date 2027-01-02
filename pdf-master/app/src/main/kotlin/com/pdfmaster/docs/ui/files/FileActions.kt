@@ -1,5 +1,6 @@
 package com.pdfmaster.docs.ui.files
 
+import com.pdfmaster.docs.ui.components.GlassSheet
 import com.pdfmaster.docs.ui.components.shrink
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
@@ -72,8 +73,8 @@ fun FileSheet(d: DocumentEntity?, vm: FilesViewModel, onClose: () -> Unit) {
         "trash" -> ConfirmDialog(
             "Move to trash?", "“${d.name}” stays in the trash for ${PdfMasterApp.TRASH_DAYS} days and can be restored until then.", "Move to trash", done { vm.trash(d) }, onClose, destructive = true,
         )
-        "tools" -> ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) { ToolPicker { t -> onClose(); nav.tool(t, d.id) } }
-        else -> ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        "tools" -> GlassSheet(onClose) { ToolPicker { t -> onClose(); nav.tool(t, d.id) } }
+        else -> GlassSheet(onClose) {
             LazyColumn(Modifier.padding(bottom = Space.xl)) {
                 item {
                     Row(Modifier.padding(horizontal = Space.xl).padding(bottom = Space.m), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {

@@ -32,10 +32,13 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     private val gridKey = booleanPreferencesKey("files_grid")
     private val paperKey = stringPreferencesKey("default_paper")
     private val unitKey = stringPreferencesKey("default_unit")
+    private val solidKey = booleanPreferencesKey("solid_surfaces")
     private val doneKey = intPreferencesKey("finished_since_ad")
     private val adKey = longPreferencesKey("last_full_screen_ad")
 
     val theme: Flow<ThemeMode> = context.store.data.map { p -> ThemeMode.entries.firstOrNull { it.name == p[themeKey] } ?: ThemeMode.SYSTEM }
+    /** True when the user wants opaque surfaces in place of glass. */
+    val solidSurfaces: Flow<Boolean> = context.store.data.map { it[solidKey] ?: false }
     val favouriteTools: Flow<Set<String>> = context.store.data.map { it[favouritesKey] ?: emptySet() }
 
     /** Tool families folded away on Home. */
@@ -56,6 +59,7 @@ class SettingsStore @Inject constructor(@ApplicationContext private val context:
     suspend fun setDefaultUnit(unit: String?) = context.store.edit { p -> if (unit == null) p.remove(unitKey) else p[unitKey] = unit }.let { }
 
     suspend fun setTheme(m: ThemeMode) = context.store.edit { it[themeKey] = m.name }.let { }
+    suspend fun setSolidSurfaces(on: Boolean) = context.store.edit { it[solidKey] = on }.let { }
     suspend fun toggleFavourite(tool: String) = context.store.edit { p ->
         val s = p[favouritesKey] ?: emptySet()
         p[favouritesKey] = if (tool in s) s - tool else s + tool

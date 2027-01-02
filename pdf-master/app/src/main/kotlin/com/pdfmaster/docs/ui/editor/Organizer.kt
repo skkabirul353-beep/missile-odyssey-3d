@@ -1,5 +1,11 @@
 package com.pdfmaster.docs.ui.editor
 
+import com.pdfmaster.docs.ui.components.GlassDialog
+import androidx.compose.foundation.layout.widthIn
+import com.pdfmaster.docs.ui.components.Capsule
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.ui.platform.LocalConfiguration
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -454,9 +460,9 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
         },
         bottomBar = {
             Column {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space.s, vertical = Space.xs)) {
+                // Floating tools for the pages; the result stands below them.
+                if (mode != Tool.DUPLICATE) Box(Modifier.fillMaxWidth().background(MaterialTheme.extra.canvas).padding(horizontal = Space.m).padding(bottom = Space.s), Alignment.Center) { Box(Modifier.widthIn(max = Space.column).glass(GlassShape.card, Glass.FLOAT).clip(GlassShape.card)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.s, vertical = Space.xs)) {
                         when (mode) {
                             Tool.ROTATE -> {
                                 LabeledAction(Ic.RotateLeft, "All left", { vm.rotateAll(-90) })
@@ -491,7 +497,7 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
                             }
                         }
                     }
-                }
+                } }
                 val deleting = marked && selected.isNotEmpty()
                 ExportBar(
                     if (marked && selected.size == list.size) "At least one page has to stay" else if (deleting) "${pages(list.size - selected.size)} stay. The original isn’t changed." else hint(mode),
@@ -522,7 +528,7 @@ private fun Organizer(vm: OrganizerViewModel, mode: Tool) {
                     }
                 }
             }
-            Surface(Modifier.align(Alignment.BottomEnd).padding(Space.m), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 4.dp) {
+            Capsule(Modifier.align(Alignment.BottomEnd).padding(Space.m), Glass.FLOAT) {
                 Row {
                     ActionIcon(Ic.Minus, "Smaller pages", { density++ }, density < tileSizes.lastIndex)
                     ActionIcon(Ic.Add, "Larger pages", { density-- }, density > 0)
@@ -567,7 +573,7 @@ private fun PageTile(vm: OrganizerViewModel, ref: PageRef, index: Int, selected:
 private fun AddingDialogs(vm: OrganizerViewModel) {
     when (val a = vm.adding) {
         null -> Unit
-        Adding.Loading -> AlertDialog({}, confirmButton = {}, text = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+        Adding.Loading -> GlassDialog({}, confirmButton = {}, text = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
             CircularProgressIndicator(Modifier.size(28.dp))
             Text("Opening document…")
         } })
@@ -575,7 +581,7 @@ private fun AddingDialogs(vm: OrganizerViewModel) {
         is Adding.Pages -> {
             var text by rememberSaveable(a.doc.docId) { mutableStateOf("") }
             val (pages, error) = remember(text, a.sizes.size) { pagesOf(text, a.sizes.size) }
-            AlertDialog(
+            GlassDialog(
                 { vm.adding = null }, title = { Text("Insert from “${a.doc.name}”") },
                 text = { PageRangeField(text, { text = it }, a.sizes.size, error) },
                 confirmButton = { TextButton({ vm.insert(a, pages!!) }, enabled = pages != null) { Text("Insert ${pages?.size ?: 0} ${if (pages?.size == 1) "page" else "pages"}") } },

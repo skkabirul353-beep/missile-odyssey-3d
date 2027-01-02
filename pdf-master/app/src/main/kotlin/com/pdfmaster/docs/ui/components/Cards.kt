@@ -1,5 +1,10 @@
 package com.pdfmaster.docs.ui.components
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -74,12 +79,16 @@ import com.pdfmaster.docs.ui.tools.DocThumb
 import com.pdfmaster.docs.ui.tools.describe
 import java.io.File
 
-/** Icon on the soft container of its family. */
+/** White icon on a small coloured glass of its family, with light falling in from above. */
 @Composable
 fun IconBadge(icon: ImageVector, accent: Accent, size: Dp = 44.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(accent.soft), Alignment.Center) {
-        Icon(icon, null, Modifier.size(size * 0.56f), tint = accent.ink)
-    }
+    val shape = RoundedCornerShape(size * 0.31f)
+    Box(
+        Modifier.size(size).background(Brush.linearGradient(listOf(accent.light, accent.deep)), shape)
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.5f to Color.Transparent), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.08f))), shape),
+        Alignment.Center,
+    ) { Icon(icon, null, Modifier.size(size * 0.58f), tint = Color.White) }
 }
 
 /** Search field that filters while typing. */
@@ -88,38 +97,53 @@ fun SearchBar(query: String, onChange: (String) -> Unit, hint: String, modifier:
     val focus = LocalFocusManager.current
     val c = MaterialTheme.colorScheme
     TextField(
-        query, onChange, modifier.fillMaxWidth().border(1.dp, c.outlineVariant, RoundedCornerShape(18.dp)),
-        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(18.dp), textStyle = LocalTextStyle.current,
-        leadingIcon = { Icon(Ic.Search, null, tint = c.primary) },
+        query, onChange, modifier.fillMaxWidth().glass(GlassShape.capsule),
+        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = GlassShape.capsule, textStyle = LocalTextStyle.current,
+        leadingIcon = { Icon(Ic.Search, null, Modifier.padding(start = Space.xs), tint = c.primary) },
         trailingIcon = { if (query.isNotEmpty()) ActionIcon(Ic.Close, "Clear search", { onChange("") }) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { focus.clearFocus() },
         colors = TextFieldDefaults.colors(
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-            focusedContainerColor = c.surfaceContainerLow, unfocusedContainerColor = c.surfaceContainerLow,
+            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
         ),
     )
 }
 
-/** The brand-coloured card that holds the most frequent actions. */
+/** The first thing most people want, on coloured glass. */
 @Composable
-fun HeroCard(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun HeroCard(title: String, body: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val x = MaterialTheme.extra
-    Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Brush.linearGradient(listOf(x.heroStart, x.heroEnd))).padding(horizontal = Space.xs, vertical = Space.m),
-        content = content,
-    )
+    val source = remember { MutableInteractionSource() }
+    val shape = GlassShape.card
+    Column(
+        modifier.pressScale(source).background(Brush.linearGradient(listOf(x.heroStart, x.heroEnd)), shape).clip(shape)
+            .drawBehind {
+                // Light that falls through the glass from the upper right.
+                drawCircle(Brush.radialGradient(listOf(Color(0x66A9D2FF), Color.Transparent), Offset(size.width, 0f), size.maxDimension * 0.75f), size.maxDimension * 0.75f, Offset(size.width, 0f))
+            }
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.28f))), shape)
+            .clickable(source, ripple(color = Color.White), role = Role.Button, onClick = onClick).padding(Space.l),
+        Arrangement.SpaceBetween,
+    ) {
+        Box(
+            Modifier.size(52.dp).background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(17.dp)).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(17.dp)), Alignment.Center,
+        ) { Icon(icon, null, Modifier.size(28.dp), tint = Color.White) }
+        Column(Modifier.padding(top = Space.m)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, autoSize = shrink(MaterialTheme.typography.titleLarge))
+            Text(body, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 @Composable
-fun QuickActionCard(text: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun QuickActionCard(text: String, icon: ImageVector, accent: Accent, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
-    Column(
-        modifier.pressScale(source).clip(MaterialTheme.shapes.medium).clickable(source, ripple(color = Color.White), onClick = onClick).padding(horizontal = Space.xs, vertical = Space.s),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier.pressScale(source).glass(GlassShape.card).clip(GlassShape.card).clickable(source, ripple(), role = Role.Button, onClick = onClick).heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = Space.s),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Color.White.copy(alpha = 0.16f)), Alignment.Center) { Icon(icon, null, Modifier.size(28.dp), tint = Color.White) }
-        Spacer(Modifier.height(Space.s))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, minLines = 2, autoSize = shrink(MaterialTheme.typography.labelMedium))
+        IconBadge(icon, accent, 40.dp)
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 2, autoSize = shrink(MaterialTheme.typography.labelLarge))
     }
 }
 
@@ -128,24 +152,21 @@ fun QuickActionCard(text: String, icon: ImageVector, modifier: Modifier = Modifi
 fun ToolCard(t: Tool, favourite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     var menu by remember { mutableStateOf(false) }
-    Surface(
-        modifier.testTag("tool_${t.name}").fillMaxWidth().pressScale(source).clip(MaterialTheme.shapes.medium)
+    Box(
+        modifier.testTag("tool_${t.name}").fillMaxWidth().pressScale(source).glass(GlassShape.card).clip(GlassShape.card)
             .combinedClickable(source, ripple(), onLongClickLabel = if (favourite) "Remove from favorites" else "Add to favorites", onLongClick = { menu = true }, onClick = onClick)
             .semantics { if (favourite) stateDescription = "Favorite" },
-        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Box {
             Column(Modifier.fillMaxWidth().padding(Space.m)) {
-                IconBadge(t.icon, t.accent(), 46.dp)
+                IconBadge(t.icon, t.accent(), 48.dp)
                 Spacer(Modifier.height(10.dp))
                 Text(t.title, style = MaterialTheme.typography.labelLarge, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (favourite) Icon(Ic.StarOn, null, Modifier.align(Alignment.TopEnd).padding(Space.m).size(16.dp), tint = MaterialTheme.extra.star)
-            DropdownMenu(menu, { menu = false }) {
+            GlassMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text("Open") }, { menu = false; onClick() }, leadingIcon = { Icon(t.icon, null) })
                 DropdownMenuItem({ Text(if (favourite) "Remove from favorites" else "Add to favorites") }, { menu = false; onToggle() }, leadingIcon = { Icon(if (favourite) Ic.Star else Ic.StarOn, null) })
             }
-        }
     }
 }
 
@@ -175,7 +196,7 @@ fun ToolCategoryHeader(c: Category, count: Int, open: Boolean, modifier: Modifie
             .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(4.dp, 20.dp).clip(RoundedCornerShape(2.dp)).background(a.ink))
+        Box(Modifier.size(30.dp).background(a.soft, RoundedCornerShape(10.dp)), Alignment.Center) { Icon(c.icon, null, Modifier.size(18.dp), tint = a.ink) }
         Text(c.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         Box(Modifier.clip(RoundedCornerShape(50)).background(a.soft).padding(horizontal = 10.dp, vertical = 3.dp)) { Text("$count", style = MaterialTheme.typography.labelMedium, color = a.ink) }
         Icon(Ic.ChevronDown, null, Modifier.padding(end = Space.xs).size(20.dp).graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.onSurfaceVariant)

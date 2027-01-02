@@ -1,5 +1,15 @@
 package com.pdfmaster.docs.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -103,10 +113,9 @@ fun Workspace(tabs: List<ToolTab>, modifier: Modifier = Modifier, preview: (@Com
             }
             maxWidth >= 700.dp || maxWidth > maxHeight * 1.2f -> {
                 val side = if (maxWidth >= 1000.dp) 400.dp else 340.dp
-                Row {
-                Box(Modifier.weight(1f).fillMaxHeight().background(canvas).testTag("preview")) { preview() }
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Space.l), Arrangement.spacedBy(Space.xl)) {
+                Row(Modifier.background(canvas)) {
+                Box(Modifier.weight(1f).fillMaxHeight().testTag("preview")) { preview() }
+                Column(Modifier.width(side).fillMaxHeight().padding(Space.s).glass(GlassShape.panel).clip(GlassShape.panel).verticalScroll(rememberScrollState()).padding(Space.l), Arrangement.spacedBy(Space.xl)) {
                     for (t in tabs) TabSection(t, tabs.size > 1)
                 }
                 }
@@ -114,10 +123,10 @@ fun Workspace(tabs: List<ToolTab>, modifier: Modifier = Modifier, preview: (@Com
             else -> {
                 val room = maxHeight
                 var sheet by rememberSaveable { mutableStateOf(Sheet.HALF) }
-                Column {
-                    Box(Modifier.weight(1f).fillMaxWidth().background(canvas).testTag("preview")) { preview() }
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), shadowElevation = 6.dp) {
-                        Column {
+                Column(Modifier.background(canvas)) {
+                    Box(Modifier.weight(1f).fillMaxWidth().testTag("preview")) { preview() }
+                    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.extra.glass.sheet, shape).border(1.dp, MaterialTheme.extra.glass.float.let { Brush.verticalGradient(0f to it.lit, 0.3f to it.lit.copy(alpha = 0f)) }, shape)) {
                             Handle(sheet) { sheet = it }
                             if (tabs.size > 1) TabStrip(tabs, if (sheet == Sheet.HIDDEN) -1 else index) { i ->
                                 if (i == index && sheet != Sheet.HIDDEN) sheet = Sheet.HIDDEN else { current = i; if (sheet == Sheet.HIDDEN) sheet = Sheet.HALF }
@@ -129,8 +138,6 @@ fun Workspace(tabs: List<ToolTab>, modifier: Modifier = Modifier, preview: (@Com
                                     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Space.l, end = Space.l, top = Space.s, bottom = Space.l), Arrangement.spacedBy(Space.m)) { tabs[index].content(this) }
                                 }
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
                     }
                 }
             }
@@ -164,16 +171,20 @@ private fun TabStrip(tabs: List<ToolTab>, selected: Int, onSelect: (Int) -> Unit
     // All tabs share the width when they fit; otherwise the strip scrolls and shows half of the next tab as a hint.
     val fits = maxWidth / tabs.size >= 66.dp
     val tab = if (fits) (maxWidth - Space.s * 2) / tabs.size else 76.dp
-    Row(if (fits) Modifier.padding(horizontal = Space.s) else Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.s)) {
-        tabs.forEachIndexed { i, t ->
-            val on = i == selected
-            val fg = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            Column(
-                Modifier.width(tab).clip(MaterialTheme.shapes.small).selectable(on, role = Role.Tab) { onSelect(i) }.padding(vertical = 5.dp).testTag("tab_${t.title}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent).padding(horizontal = 14.dp, vertical = 3.dp)) { Icon(t.icon, null, Modifier.size(22.dp), tint = fg) }
-                Text(t.title, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+    val x by animateDpAsState(tab * selected.coerceAtLeast(0), spring(0.8f, 500f), label = "x")
+    val seen by animateFloatAsState(if (selected >= 0) 1f else 0f, label = "mark")
+    Box(if (fits) Modifier.padding(horizontal = Space.s) else Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.s)) {
+        Box(Modifier.offset(x).size(tab, 54.dp).padding(horizontal = 2.dp).graphicsLayer { alpha = seen }.background(MaterialTheme.colorScheme.primaryContainer, GlassShape.chip))
+        Row {
+            tabs.forEachIndexed { i, t ->
+                val fg by animateColorAsState(if (i == selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, label = "tab")
+                Column(
+                    Modifier.width(tab).heightIn(min = 54.dp).clip(GlassShape.chip).selectable(i == selected, role = Role.Tab) { onSelect(i) }.padding(vertical = 6.dp).testTag("tab_${t.title}"),
+                    Arrangement.Center, Alignment.CenterHorizontally,
+                ) {
+                    Icon(t.icon, null, Modifier.size(23.dp), tint = fg)
+                    Text(t.title, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+                }
             }
         }
     }
@@ -285,13 +296,10 @@ fun PreviewPager(count: Int, ratio: (Int) -> Float, label: (Int) -> String, stat
 
 /** Small floating label on the canvas. */
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val body: @Composable () -> Unit = { Text(text, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-    val c = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
-    val edge = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    if (onClick == null) Surface(modifier, RoundedCornerShape(50), c, border = edge, shadowElevation = 2.dp) { body() }
-    else Surface(onClick, modifier, shape = RoundedCornerShape(50), color = c, border = edge, shadowElevation = 2.dp) { body() }
-}
+fun Pill(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) =
+    Box(modifier.glass(GlassShape.capsule, Glass.FLOAT).clip(GlassShape.capsule).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier), Alignment.Center) {
+        Text(text, Modifier.padding(horizontal = 14.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    }
 
 @Composable
 internal fun ColumnScope.Gap() = Spacer(Modifier.height(Space.s))

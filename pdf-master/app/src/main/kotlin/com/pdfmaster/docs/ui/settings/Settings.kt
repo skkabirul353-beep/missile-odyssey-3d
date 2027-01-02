@@ -1,5 +1,8 @@
 package com.pdfmaster.docs.ui.settings
 
+import com.pdfmaster.docs.ui.theme.Accent
+import com.pdfmaster.docs.ui.components.LocalDock
+import com.pdfmaster.docs.ui.components.ToggleRow
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.LocalActivity
@@ -108,6 +111,8 @@ class SettingsViewModel @Inject constructor(
 
     init { viewModelScope.launch { installed = withContext(Dispatchers.IO) { languages.installed() } } }
 
+    val solid = settings.solidSurfaces.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    fun setSolid(on: Boolean) { viewModelScope.launch { settings.setSolidSurfaces(on) } }
     val paper = settings.defaultPaper.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val unit = settings.defaultUnit.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     fun setPaper(id: String?) { viewModelScope.launch { settings.setDefaultPaper(id) } }
@@ -144,15 +149,15 @@ class SettingsViewModel @Inject constructor(
 
 @Composable
 private fun Page(title: String, back: (() -> Unit)?, content: LazyListScope.() -> Unit) = AppScaffold(title, back) { p ->
-    Box(Modifier.fillMaxSize().padding(p), Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = Space.column).fillMaxWidth(), contentPadding = PaddingValues(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m), content = content)
+    Box(Modifier.fillMaxSize().padding(top = p.calculateTopPadding()), Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max = Space.column).fillMaxWidth(), contentPadding = PaddingValues(start = Space.l, end = Space.l, top = Space.s, bottom = Space.l + LocalDock.current), verticalArrangement = Arrangement.spacedBy(Space.m), content = content)
     }
 }
 
 @Composable
-private fun Link(icon: ImageVector, title: String, body: String, onClick: () -> Unit) =
+private fun Link(icon: ImageVector, title: String, body: String, accent: Accent = MaterialTheme.extra.create, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = Space.l, vertical = Space.m), Arrangement.spacedBy(Space.l), Alignment.CenterVertically) {
-        IconBadge(icon, MaterialTheme.extra.create, 40.dp)
+        IconBadge(icon, accent, 40.dp)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,6 +197,7 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     val activity = LocalActivity.current
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val solid by vm.solid.collectAsStateWithLifecycle()
     val paper by vm.paper.collectAsStateWithLifecycle()
     val unit by vm.unit.collectAsStateWithLifecycle()
     val options by ads.optionsRequired.collectAsStateWithLifecycle()
@@ -200,6 +206,7 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
         item {
             SettingsCard("Appearance") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (m in ThemeMode.entries) ThemeCard(m, m == theme, Modifier.weight(1f)) { vm.setTheme(m) } }
+                ToggleRow("Reduce transparency", solid, vm::setSolid, "Solid surfaces without blur, for easier reading")
             }
         }
         item {
@@ -211,18 +218,18 @@ fun SettingsScreen(ads: Ads, vm: SettingsViewModel = hiltViewModel()) {
                 ChoiceRow(listOf(null, Region.MM, Region.INCH), unit, { when (it) { Region.MM -> "Millimeters"; Region.INCH -> "Inches"; else -> "Automatic (${region.unit})" } }, vm::setUnit)
             }
         }
-        item { Panel { Link(Ic.Language, "Text recognition languages", vm.installed.joinToString { OcrLanguages.displayName(it) }.ifEmpty { "Loading…" }) { nav.open(LanguagesRoute) } } }
+        item { Panel { Link(Ic.Language, "Text recognition languages", vm.installed.joinToString { OcrLanguages.displayName(it) }.ifEmpty { "Loading…" }, MaterialTheme.extra.enhance) { nav.open(LanguagesRoute) } } }
         item {
             Panel {
-                Link(Ic.Shield, "Privacy policy", "What stays on your device and what ads use") { nav.open(PrivacyRoute) }
+                Link(Ic.Shield, "Privacy policy", "What stays on your device and what ads use", MaterialTheme.extra.secure) { nav.open(PrivacyRoute) }
                 if (options && activity != null) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Link(Ic.Campaign, "Ad privacy choices", "Change your consent for personalized ads") {
+                    Link(Ic.Campaign, "Ad privacy choices", "Change your consent for personalized ads", MaterialTheme.extra.edit) {
                         ads.showPrivacyOptions(activity) { failed -> if (failed) vm.message = UserMessage("Not available right now", "The form needs an internet connection. Try again later.") }
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Link(Ic.Licence, "Open-source licenses", "Software and fonts used in PDF Master") { nav.open(LicencesRoute) }
+                Link(Ic.Licence, "Open-source licenses", "Software and fonts used in PDF Master", MaterialTheme.extra.manage) { nav.open(LicencesRoute) }
             }
         }
         item {

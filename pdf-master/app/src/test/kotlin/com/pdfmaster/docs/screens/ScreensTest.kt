@@ -69,7 +69,8 @@ class ScreensTest {
         RuntimeEnvironment.setFontScale(font)
         val docs = listOf("photos.pdf" to "Summer catalogue.pdf", "twelve.pdf" to "Project handbook.pdf", "mixed.pdf" to "Meeting notes.pdf").map { (a, n) ->
             val f = File(app.cacheDir, "seed/$n").apply { parentFile!!.mkdirs() }
-            File(System.getProperty("documents")!!, a).copyTo(f, true)
+            // Pictures can show nicer documents of the same names from a folder of their own.
+            (System.getenv("PICTURE_DOCUMENTS")?.takeIf { set.isNotEmpty() }?.let { File(it, n) } ?: File(System.getProperty("documents")!!, a)).copyTo(f, true)
             runBlocking { app.documents.importPdf(Uri.fromFile(f)) }
         }
         runBlocking { for (t in listOf(Tool.MERGE, Tool.ANNOTATE, Tool.COMPRESS)) if (t.name !in app.settings.favouriteTools.first()) app.settings.toggleFavourite(t.name) }
@@ -108,7 +109,7 @@ class ScreensTest {
                 val t = Tool.valueOf(tab ?: "COMPRESS")
                 nav("Tools")
                 ui.onNodeWithTag("tools").performScrollToNode(hasText(t.title) and hasClickAction())
-                ui.onAllNodes(hasText(t.title) and hasClickAction()).onFirst().performClick()
+                ui.onAllNodes(hasText(t.title) and hasClickAction()).onFirst().open()
                 if (t.takesPdf) tap(docs[0].name)
                 wait(hasTestTag("export") and isEnabled())
                 ui.onNodeWithTag("export").performClick()
@@ -126,7 +127,7 @@ class ScreensTest {
                 nav("Tools")
                 val row = hasText(t.title) and hasClickAction()
                 ui.onNodeWithTag("tools").performScrollToNode(row)
-                ui.onAllNodes(row).onFirst().performClick()
+                ui.onAllNodes(row).onFirst().open()
                 if (t.takesPdf && tab != "start") {
                     tap((if (t.category in setOf(Category.EDIT, Category.SECURE, Category.ENHANCE) || t == Tool.COMPRESS) docs[0] else docs[1]).name)
                     if (t == Tool.SIGN && set.isEmpty()) tap("Cancel")
@@ -139,11 +140,18 @@ class ScreensTest {
         }
     }
 
+    /** A row can lie below the floating navigation, where a finger would first push it up. */
+    private fun SemanticsNodeInteraction.open() = performSemanticsAction(SemanticsActions.OnClick)
     private fun wait(m: SemanticsMatcher) = ui.waitUntilAtLeastOneExists(m, 30_000)
     private fun tap(text: String) { val m = (hasText(text) or hasContentDescription(text)) and hasClickAction()
-        if (ui.onAllNodes(m).fetchSemanticsNodes().isEmpty()) { ui.waitForIdle(); ui.onAllNodes(hasScrollToNodeAction()).let { l -> if (l.fetchSemanticsNodes().size == 1) runCatching { l.onFirst().performScrollToNode(m) } } }
+        // Lists fill a moment after the screen opens, and what is further down exists only after scrolling.
+        runCatching { ui.waitUntil(5_000) {
+            if (ui.onAllNodes(m).fetchSemanticsNodes().isEmpty()) ui.onAllNodes(hasScrollToNodeAction()).let { l -> if (l.fetchSemanticsNodes().size == 1) runCatching { l.onFirst().performScrollToNode(m) } }
+            ui.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+        } }
         wait(m)
-        ui.onAllNodes(m).onLast().apply { runCatching { performScrollTo() } }.performClick() }
+        ui.onAllNodes(m).onLast().apply { runCatching { performScrollTo() } }.let { if (text in NAV) it.performClick() else it.open() } }
+    private val NAV = setOf("Home", "Tools", "Files", "Settings")
     private fun nav(tab: String) = tap(tab)
     private fun back() { ui.waitForIdle(); ui.onAllNodes(hasContentDescription("Back") or hasContentDescription("Close camera")).onFirst().performClick(); ui.waitForIdle() }
 

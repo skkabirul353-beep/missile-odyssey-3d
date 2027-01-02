@@ -1,5 +1,14 @@
 package com.pdfmaster.docs.ui.editor
 
+import com.pdfmaster.docs.ui.components.GlassMenu
+import com.pdfmaster.docs.ui.components.GlassDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.pdfmaster.docs.ui.components.Capsule
+import com.pdfmaster.docs.ui.components.brandFill
+import com.pdfmaster.docs.ui.theme.Glass
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import androidx.compose.ui.platform.LocalConfiguration
 import android.graphics.Bitmap
 import android.net.Uri
@@ -434,7 +443,7 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
         "sign" -> SignatureDialog(vm) { dialog = "" }
         "name" -> TextDialog("Save as new PDF", "File name", vm.outputName, "Save", { vm.outputName = it; dialog = ""; vm.export(nav::job) }, { dialog = "" }, support = "Your original document stays unchanged.")
         "discard" -> ConfirmDialog("Discard all changes?", "Everything you added to this document will be removed. The original PDF is not affected.", "Discard", { vm.discard(); nav.back() }, { dialog = "" }, destructive = true)
-        "about" -> AlertDialog({ dialog = "" }, title = { Text("What this editor does") }, text = {
+        "about" -> GlassDialog({ dialog = "" }, title = { Text("What this editor does") }, text = {
             Text("You add text, drawings and comments on top of the pages. Text that is already in the PDF can be marked, but not rewritten.\n\nScanned pages are pictures. Use “Searchable PDF” first if you want to mark or search their text.")
         }, confirmButton = { TextButton({ dialog = "" }) { Text("OK") } })
     }
@@ -459,12 +468,15 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
             ActionIcon(Ic.Redo, "Redo", vm::redo, vm.history.canRedo)
             Box {
                 ActionIcon(Ic.More, "More", { menu = true })
-                DropdownMenu(menu, { menu = false }) {
+                GlassMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Discard changes") }, { menu = false; dialog = "discard" }, enabled = !vm.isEmpty, leadingIcon = { Icon(Ic.Delete, null) })
                     DropdownMenuItem({ Text("About this editor") }, { menu = false; dialog = "about" }, leadingIcon = { Icon(Ic.Info, null) })
                 }
             }
-            Button({ dialog = "name" }, Modifier.padding(end = Space.s).testTag("export"), enabled = !vm.isEmpty && !vm.busy, contentPadding = PaddingValues(horizontal = 18.dp)) { Text("Save") }
+        },
+        trailing = {
+            val on = !vm.isEmpty && !vm.busy
+            Button({ dialog = "name" }, Modifier.then(if (on) Modifier.brandFill(GlassShape.capsule) else Modifier).testTag("export"), enabled = on, shape = GlassShape.capsule, colors = ButtonDefaults.buttonColors(Color.Transparent, colors.onPrimary), contentPadding = PaddingValues(horizontal = 18.dp)) { Text("Save") }
         },
     ) { p ->
         @Composable
@@ -480,13 +492,11 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
                 else -> null
             }
             AnimatedVisibility(hint != null && cur == null, Modifier.align(Alignment.TopCenter).padding(Space.s), fadeIn(), fadeOut()) { Pill(hint.orEmpty()) }
-            Surface(Modifier.align(Alignment.BottomCenter).padding(Space.s), RoundedCornerShape(50), colors.surfaceContainer.copy(alpha = 0.95f), shadowElevation = 3.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Capsule(Modifier.align(Alignment.BottomCenter).padding(Space.s), Glass.FLOAT) {
                     ActionIcon(Ic.ChevronLeft, "Previous page", { vm.open(vm.page - 1) }, vm.page > 0)
                     val label = Modifier.clip(RoundedCornerShape(50)).then(if (strip) Modifier.clickable(onClickLabel = if (thumbs) "Hide pages" else "Show pages") { thumbs = !thumbs } else Modifier)
                     Text("${vm.page + 1} / ${vm.sizes.size}", label.padding(horizontal = Space.m, vertical = Space.m), style = MaterialTheme.typography.labelLarge)
                     ActionIcon(Ic.ChevronRight, "Next page", { vm.open(vm.page + 1) }, vm.page < vm.sizes.lastIndex)
-                }
             }
         }
 
@@ -495,21 +505,19 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
             if (cur != null) SelectionPanel(vm, cur, panel, { panel = !panel }) { dialog = "edit" }
             else if (vm.pen.hasStyle) StyleStrip(vm, panel) { panel = !panel }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(p)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(top = p.calculateTopPadding())) {
             val landscape = maxWidth > maxHeight * 1.1f
             val wide = maxWidth >= 840.dp
-            if (landscape || maxWidth >= 700.dp) Row {
+            if (landscape || maxWidth >= 700.dp) Row(Modifier.background(MaterialTheme.extra.canvas)) {
                 // All tools in reach of the left hand, settings on the right where there is room.
-                Surface(Modifier.fillMaxHeight(), color = colors.surfaceContainer) {
+                Box(Modifier.fillMaxHeight().padding(Space.s).glass(GlassShape.panel, Glass.FLOAT).clip(GlassShape.panel)) {
                     LazyVerticalGrid(GridCells.Fixed(if (wide) 2 else 1), Modifier.width(if (wide) 160.dp else 84.dp).fillMaxHeight(), contentPadding = PaddingValues(Space.s), verticalArrangement = Arrangement.spacedBy(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(Pen.entries.size) { i -> val t = Pen.entries[i]; LabeledAction(t.icon, t.label, { choose(t) }, selected = vm.pen == t && cur == null, modifier = Modifier.fillMaxWidth()) }
                     }
                 }
-                VerticalDivider(color = colors.outlineVariant)
                 canvas(Modifier.weight(1f).fillMaxHeight(), false)
                 if (wide || styled) {
-                    VerticalDivider(color = colors.outlineVariant)
-                    Surface(Modifier.width(if (wide) 308.dp else 260.dp).fillMaxHeight(), color = colors.surfaceContainer) {
+                    Box(Modifier.width(if (wide) 308.dp else 260.dp).fillMaxHeight().padding(Space.s).glass(GlassShape.panel, Glass.FLOAT).clip(GlassShape.panel)) {
                         if (styled) Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = Space.m)) {
                             SectionHeader(if (cur != null) "Selected" else vm.pen.label, Modifier.padding(horizontal = Space.l))
                             if (cur != null) SelectionPanel(vm, cur, true, null) { dialog = "edit" } else StylePanel(vm)
@@ -524,9 +532,10 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
                         }
                     }
                 }
-            } else Column {
+            } else Column(Modifier.background(MaterialTheme.extra.canvas)) {
                 canvas(Modifier.weight(1f).fillMaxWidth(), true)
-                Surface(color = colors.surfaceContainer, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), shadowElevation = 8.dp) {
+                // The tools hover below the page and never cover it.
+                Box(Modifier.navigationBarsPadding().padding(start = Space.s, end = Space.s, bottom = Space.s).fillMaxWidth().glass(GlassShape.panel, Glass.FLOAT).clip(GlassShape.panel)) {
                     Column(Modifier.animateContentSize()) {
                         if (thumbs) PageStrip(vm, file)
                         if (more) Column(Modifier.padding(Space.m), Arrangement.spacedBy(Space.xs)) {
@@ -536,7 +545,7 @@ private fun Editor(vm: AnnotateViewModel, file: File, tool: Tool) {
                             }
                         } else {
                             controls()
-                            Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs, vertical = 2.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs, vertical = Space.xs)) {
                                 for (t in dock) LabeledAction(t.icon, t.label, { choose(t) }, selected = vm.pen == t && cur == null, modifier = Modifier.weight(1f).widthIn(min = 0.dp))
                                 // A tool from the full list stays visible here while it is in use.
                                 val other = vm.pen.takeIf { it !in dock && cur == null }
@@ -697,7 +706,7 @@ private fun EditCanvas(vm: AnnotateViewModel, file: File, onPlace: (String, Floa
     }
 
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.extra.canvas).clipToBounds().testTag("editor").onSizeChanged { view.resize(it, density, 0f, with(density) { 64.dp.toPx() }) }
+        Modifier.fillMaxSize().clipToBounds().testTag("editor").onSizeChanged { view.resize(it, density, 0f, with(density) { 64.dp.toPx() }) }
             .semantics { contentDescription = "Page ${vm.page + 1}, ${vm.elements.size} annotations" }
             .pointerInput(view, vm.pen) {
                 val reach = 22.dp.toPx()
@@ -873,7 +882,7 @@ private fun SignatureDialog(vm: AnnotateViewModel, onDone: () -> Unit) {
     var savedOnes by remember { mutableStateOf(vm.signatures.list()) }
     val ink = if (blue) 0xFF17388F.toInt() else 0xFF101828.toInt()
     val width = with(LocalDensity.current) { 3.dp.toPx() }
-    AlertDialog(
+    GlassDialog(
         onDone, title = { Text("Signature") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {

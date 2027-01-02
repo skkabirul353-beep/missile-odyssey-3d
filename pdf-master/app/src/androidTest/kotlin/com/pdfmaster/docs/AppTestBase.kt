@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
@@ -105,6 +106,8 @@ abstract class AppTestBase {
     protected var lastScreen = ""
     protected fun tap(text: String) { wait(text); ui.onAllNodes(hasText(text)).onLast().show().performClick() }
     /** Scrolls to a control where it is part of a scrolling area; dialogs and bars are not. */
+    /** A row can lie below the floating navigation, where a finger would first push it up. */
+    protected fun SemanticsNodeInteraction.open() = performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     protected fun SemanticsNodeInteraction.show() = apply { try { performScrollTo() } catch (_: AssertionError) { } }
     protected fun icon(name: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(name), 60_000); ui.onAllNodes(hasContentDescription(name)).onFirst().performClick() }
 
@@ -115,7 +118,7 @@ abstract class AppTestBase {
         // Some sections have the same name as the tool in them, so the match must be something to tap.
         val row = hasText(t.title) and hasClickAction()
         ui.onNodeWithTag("tools").performScrollToNode(row)
-        ui.onAllNodes(row).onFirst().performClick()
+        ui.onAllNodes(row).onFirst().open()
     }
 
     /** Goes back as often as needed. Each step waits until the previous one has settled. */

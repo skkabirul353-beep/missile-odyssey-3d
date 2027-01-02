@@ -1,5 +1,8 @@
 package com.pdfmaster.docs.ui.tools
 
+import com.pdfmaster.docs.ui.components.IconBadge
+import com.pdfmaster.docs.ui.theme.GlassShape
+import com.pdfmaster.docs.ui.theme.glass
 import com.pdfmaster.docs.ui.components.formWidth
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -148,9 +151,9 @@ private fun PickScreen(vm: ToolViewModel, alternative: (@Composable () -> Unit)?
 @Composable
 fun ToolIntro(tool: Tool, actions: @Composable () -> Unit) {
     val a = tool.accent()
-    Surface(Modifier.formWidth(), MaterialTheme.shapes.large, a.soft) {
-        Column(Modifier.padding(Space.xl), Arrangement.spacedBy(Space.m), Alignment.CenterHorizontally) {
-            Box(Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow), Alignment.Center) { Icon(tool.icon, null, Modifier.size(40.dp), tint = a.ink) }
+    Box(Modifier.formWidth().glass(GlassShape.panel, wash = a.light.copy(alpha = 0.10f))) {
+        Column(Modifier.fillMaxWidth().padding(Space.xl), Arrangement.spacedBy(Space.m), Alignment.CenterHorizontally) {
+            IconBadge(tool.icon, a, 72.dp)
             Text(tool.summary, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             FlowRow(Modifier, Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally), Arrangement.spacedBy(Space.s)) { actions() }
         }

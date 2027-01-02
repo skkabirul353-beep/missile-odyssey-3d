@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val mode by shell.theme.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
+            val solid by shell.solid.collectAsStateWithLifecycle(false)
             val dark = when (mode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, 0x66000000)
                 enableEdgeToEdge(style, style)
             }
-            PdfMasterTheme(dark) { Shell(shell) }
+            PdfMasterTheme(dark, solid) { Shell(shell) }
         }
         // A restored or relaunched activity still carries its old intent; handling it twice would import twice.
         val reopened = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
