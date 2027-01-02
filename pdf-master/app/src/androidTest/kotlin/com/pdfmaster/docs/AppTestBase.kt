@@ -105,9 +105,9 @@ abstract class AppTestBase {
     }
     protected var lastScreen = ""
     protected fun tap(text: String) { wait(text); ui.onAllNodes(hasText(text)).onLast().show().performClick() }
-    /** Scrolls to a control where it is part of a scrolling area; dialogs and bars are not. */
     /** A row can lie below the floating navigation, where a finger would first push it up. */
     protected fun SemanticsNodeInteraction.open() = performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    /** Scrolls to a control where it is part of a scrolling area; dialogs and bars are not. */
     protected fun SemanticsNodeInteraction.show() = apply { try { performScrollTo() } catch (_: AssertionError) { } }
     protected fun icon(name: String) { ui.waitUntilAtLeastOneExists(hasContentDescription(name), 60_000); ui.onAllNodes(hasContentDescription(name)).onFirst().performClick() }
 

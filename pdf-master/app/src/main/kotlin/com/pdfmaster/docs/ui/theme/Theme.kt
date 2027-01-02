@@ -88,7 +88,7 @@ internal val DarkExtra = ExtraColors(
     create = Accent(Color(0xFF93BEFF), Color(0xFF1A3157), Color(0xFF3F83F8), Color(0xFF1746C2)), edit = Accent(Color(0xFFFFB878), Color(0xFF46301C), Color(0xFFE8711A), Color(0xFFB8430A)),
     manage = Accent(Color(0xFF74D4DC), Color(0xFF143C44), Color(0xFF0E97A4), Color(0xFF09606D)), secure = Accent(Color(0xFF8ADB9C), Color(0xFF1B3D2A), Color(0xFF1D9A57), Color(0xFF0C6437)),
     enhance = Accent(Color(0xFFC3ACFF), Color(0xFF322A57), Color(0xFF8A63F0), Color(0xFF5529C4)), advanced = Accent(Color(0xFFFFA3CB), Color(0xFF4A2439), Color(0xFFDF4A8F), Color(0xFFA01D60)),
-    canvas = Color(0x8C050A14), heroStart = Color(0xFF1C4FB8), heroEnd = Color(0xFF10264F), star = Color(0xFFFFC24D),
+    canvas = Color(0x730A1224), heroStart = Color(0xFF1C4FB8), heroEnd = Color(0xFF10264F), star = Color(0xFFFFC24D),
     success = Color(0xFF5FD9A0), successContainer = Color(0xFF12402C), warning = Color(0xFFFFC978),
     warningContainer = Color(0xFF4A3410), onWarningContainer = Color(0xFFFFDFA3),
     glass = DarkGlass, actionStart = Color(0xFFB4D2FF), actionEnd = Color(0xFF7FB1FA), dark = true,

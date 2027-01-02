@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Glass design (2 January 2027)
+
+* New look: translucent surfaces with lit edges over a soft backdrop, in light and dark.
+* Navigation floats; on Android 12 and newer it frosts the list below it.
+* Home: larger greeting, one big “Open PDF” with the most used actions beside it, and the last document on tablets.
+* Viewer and annotation editor: floating bars and panels.
+* Tool icons stand on vivid tiles in the colour of their group.
+* Merge offers recent documents; one tap adds them.
+* New setting “Reduce transparency”. Battery saver and simple devices get a lighter version by themselves.
+* Sliding marks in tabs and navigation, and a success animation.
+* Fixed: the page counter covered the lower edge of one-page previews.
+* New tests: contrast of all glass surfaces, the new setting, recent documents in merge.
+
 ### New design (1 January 2027)
 
 * New logo, launcher icon and a family of own vector icons. The Material icon library is no longer part of the app.

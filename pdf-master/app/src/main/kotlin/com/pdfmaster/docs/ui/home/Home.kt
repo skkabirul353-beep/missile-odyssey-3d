@@ -207,7 +207,7 @@ fun HomeScreen(ads: Ads, onOpen: (Uri) -> Unit, vm: HomeViewModel = hiltViewMode
                 val images = @Composable { m: Modifier -> QuickActionCard("Images to PDF", Ic.ImagesToPdf, x.enhance, m) { nav.tool(Tool.IMAGES) } }
                 val latest = @Composable { m: Modifier -> QuickActionCard("Recent documents", Ic.Recent, x.edit, m) { nav.open(FilesRoute) } }
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
-                    HeroCard("Open PDF", "Read, mark and edit a file from this device", Ic.FolderOpen, Modifier.weight(if (phone) 0.88f else 1.1f).fillMaxHeight(), pick)
+                    HeroCard("Open PDF", "Read, mark and edit", Ic.FolderOpen, Modifier.weight(if (phone) 0.88f else 1.1f).fillMaxHeight(), pick)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) { for (q in listOf(scan, images, latest)) q(Modifier.fillMaxWidth()) }
                     // Wide screens have room to go on with the last document.
                     if (!phone) recent?.firstOrNull()?.let { d -> LastOpened(d, vm.documents, Modifier.weight(1f).fillMaxHeight()) { if (d.isPdf) nav.viewer(d.id) else nav.openExternally(d.id) } }

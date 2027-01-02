@@ -282,7 +282,7 @@ fun PreviewPager(count: Int, ratio: (Int) -> Float, label: (Int) -> String, stat
     val zoom = remember { ZoomState() }
     LaunchedEffect(state.currentPage) { zoom.reset() }
     Box(Modifier.fillMaxSize()) {
-        HorizontalPager(state, Modifier.fillMaxSize().padding(bottom = if (count > 1) 44.dp else 0.dp), userScrollEnabled = !zoom.active, key = { it }) { i ->
+        HorizontalPager(state, Modifier.fillMaxSize().padding(bottom = if (count > 1) 44.dp else 36.dp), userScrollEnabled = !zoom.active, key = { it }) { i ->
             PdfPreviewCanvas(ratio(i), state = if (i == state.currentPage) zoom else remember { ZoomState() }) { page(i) }
         }
         if (count > 0) Row(Modifier.align(Alignment.BottomCenter), Arrangement.Center, Alignment.CenterVertically) {

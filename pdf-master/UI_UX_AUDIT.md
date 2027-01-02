@@ -1,5 +1,32 @@
 # UI/UX audit
 
+Two audits: the first before the redesign of 1 January 2027, the second before the glass design of 2 January 2027.
+
+# Audit 2: before the glass design
+
+State: commit `2e6b42b`. All 34 tools work, every screen had been reviewed in four sizes. Nothing in the processing had to change.
+
+| # | Area | Finding | Answer |
+|---|---|---|---|
+| 1 | Material | Flat white cards on flat gray. Correct, but without depth or character | One glass material with backdrop, edge light and soft shadow, used by all parts |
+| 2 | Hierarchy | Cards, bars and chips looked equally important | Six layers, from backdrop to sheets; chips are pressed in, bars float |
+| 3 | Navigation | Full-width bar, cut off by a line | Floating bar that frosts the list below it; a floating rail on tablets |
+| 4 | Home | Quick actions looked like tools; greeting small | One large “Open PDF”, three actions beside it, large greeting, settings within reach |
+| 5 | Icons | Pale tiles; families hard to tell apart in the dark | Vivid tiles with white icons, the same in both themes |
+| 6 | Viewer, annotation editor | Solid bars at the edges | Floating bars and panels; the page keeps its room |
+| 7 | Merge | Recent documents only through the file picker | They are offered in the merge screen |
+| 8 | Motion | Changes of selection jumped | Sliding marks, press and success feedback |
+| 9 | Accessibility | Glass can make text harder to read | Contrast test for every pair, “Reduce transparency”, automatic fallback |
+| 10 | Performance | Blur is expensive on simple phones | Live blur in one place only, three levels by device |
+
+**Plan.** Material and tokens first, then the shared parts, so that every screen gets the look from one place; then Home, navigation, viewer
+and editors by hand; then review in all sizes and both themes. View models, jobs, engines and the database stay as they are. New is one
+setting (“Reduce transparency”).
+
+**Risks looked at:** text on glass, blur over large pages, floating bars covering the end of a list, and keyboard focus behind the bar.
+
+# Audit 1: before the redesign
+
 State of the app before the redesign (commit `7d52954`), based on reading every screen and on emulator screenshots for phone, dark theme and tablet.
 
 ## What works and stays

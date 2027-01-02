@@ -73,7 +73,7 @@ class ScreensTest {
             (System.getenv("PICTURE_DOCUMENTS")?.takeIf { set.isNotEmpty() }?.let { File(it, n) } ?: File(System.getProperty("documents")!!, a)).copyTo(f, true)
             runBlocking { app.documents.importPdf(Uri.fromFile(f)) }
         }
-        runBlocking { for (t in listOf(Tool.MERGE, Tool.ANNOTATE, Tool.COMPRESS)) if (t.name !in app.settings.favouriteTools.first()) app.settings.toggleFavourite(t.name) }
+        runBlocking { for (t in listOf(Tool.MERGE, Tool.ANNOTATE, Tool.COMPRESS)) if (t.name !in app.settings.favouriteTools.first()) app.settings.toggleFavourite(t.name); app.settings.setSolidSurfaces("solid" in set) }
         launch()
         for (s in screens) try { visit(s, docs) } catch (e: Throwable) {
             problems += "$s: does not open, ${e.message?.lines()?.take(3)?.joinToString(" ")}"
@@ -162,6 +162,7 @@ class ScreensTest {
         if (set.isEmpty()) return
         scenario!!.onActivity { a ->
             val v = a.window.decorView
+            if ("gpu" in set) return@onActivity save(name, throughRenderer(v))
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             val c = Canvas(b)
             v.draw(c)
@@ -173,8 +174,27 @@ class ScreensTest {
                 r.draw(c)
                 c.restore()
             }
-            File(System.getProperty("screens")!!).apply { mkdirs() }.resolve("${set}_${name.lowercase().replace('/', '_').replace(' ', '_')}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            save(name, b)
         }
+    }
+
+    private fun save(name: String, b: Bitmap) {
+        File(System.getProperty("screens")!!).apply { mkdirs() }.resolve("${set}_${name.lowercase().replace('/', '_').replace(' ', '_')}.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Draws the way a phone does, with Android's own renderer, so that live blur is part of the picture. */
+    private fun throughRenderer(v: android.view.View): Bitmap {
+        val node = android.graphics.RenderNode("screen").apply { setPosition(0, 0, v.width, v.height) }
+        v.draw(node.beginRecording(v.width, v.height)); node.endRecording()
+        val reader = android.media.ImageReader.newInstance(v.width, v.height, android.graphics.PixelFormat.RGBA_8888, 1)
+        val renderer = android.graphics.HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node) }
+        try {
+            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            return reader.acquireNextImage().use { image ->
+                val p = image.planes[0]
+                Bitmap.createBitmap(p.rowStride / p.pixelStride, v.height, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(p.buffer) }
+            }
+        } finally { renderer.destroy(); reader.close() }
     }
 
     private fun inspect(screen: String, n: SemanticsNode) {

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -552,5 +554,34 @@ class AppTest : AppTestBase() {
         tap("Text recognition languages")
         wait("English")
         wait("Included")
+    }
+
+    @Test fun solidSurfacesAreRemembered() {
+        fun switch(on: Boolean) = hasText("Reduce transparency") and if (on) isOn() else isOff()
+        fun settings() { launch(); tap("Settings"); wait("Reduce transparency") }
+        settings()
+        ui.waitUntilAtLeastOneExists(switch(false), 30_000)
+        ui.onNode(switch(false)).performClick()
+        ui.waitUntilAtLeastOneExists(switch(true), 30_000)
+        scenario!!.close()
+        settings()
+        ui.waitUntilAtLeastOneExists(switch(true), 30_000)
+        // The app stays usable without glass, and the switch leads back.
+        tap("Tools")
+        ui.waitUntilAtLeastOneExists(hasTestTag("tools"), 60_000)
+        tap("Settings")
+        ui.onNode(switch(true)).performClick()
+        ui.waitUntilAtLeastOneExists(switch(false), 30_000)
+    }
+
+    @Test fun mergeOffersRecentDocuments() {
+        val a = seed("one.pdf")
+        launch()
+        openTool(Tool.MERGE)
+        wait("Add from recent documents")
+        tap(a.name)
+        wait("1 file")
+        wait("Add at least one more file")
+        assertEquals("A document in the list is no longer offered", 0, ui.onAllNodes(hasText("Add from recent documents")).fetchSemanticsNodes().size)
     }
 }

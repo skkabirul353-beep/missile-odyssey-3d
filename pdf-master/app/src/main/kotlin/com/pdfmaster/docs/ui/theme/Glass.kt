@@ -100,7 +100,7 @@ internal val DarkGlass = GlassColors(
     card = GlassTint(Color(0x2E9DB4E0), Color(0x1A8AA3D4), Color(0x52D6E4FF), Color(0x1FC4D6FA), Color(0x147F9BD1), Color(0x52000000)),
     float = GlassTint(Color(0xF7253453), Color(0xF7192540), Color(0x66DCE8FF), Color(0x24C4D6FA), Color(0x339DB4E0), Color(0x80000000)),
     blurred = GlassTint(Color(0xD6243352), Color(0xD6172239), Color(0x66DCE8FF), Color(0x24C4D6FA), Color(0x339DB4E0), Color(0x80000000)),
-    inset = GlassTint(Color(0x4D060B16), Color(0x3D0A1120), Color(0x33000000), Color(0x149DB4E0), Color(0x299DB4E0), Color.Transparent),
+    inset = GlassTint(Color(0x1F9DB4E0), Color(0x2E9DB4E0), Color(0x1F9DB4E0), Color(0x2E9DB4E0), Color(0x4D9DB4E0), Color.Transparent),
     sheet = Color(0xE6172239), base = Color(0xFF0D1526), baseEnd = Color(0xFF080E1B),
     glows = listOf(Glow(Color(0x8F1C458F), 0.95f, 0.0f, 0.75f), Glow(Color(0x66372C74), -0.1f, 0.42f, 0.7f), Glow(Color(0x57104C5E), 1.05f, 0.8f, 0.7f)),
 )

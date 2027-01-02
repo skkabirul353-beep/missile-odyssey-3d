@@ -1,5 +1,24 @@
 # Redesign roadmap
 
+## Glass design, 2 January 2027
+
+| Phase | Content | State |
+|---|---|---|
+| 1 Audit and plan | [UI_UX_AUDIT.md](UI_UX_AUDIT.md), audit 2 | Done |
+| 2 Design system | Material, backdrop, tokens, shared parts | Done |
+| 3 Home and navigation | Greeting, quick actions, floating bar and rail, live blur | Done |
+| 4 Viewer | Floating bars, search bar, glass side pane | Done |
+| 5 Annotation editor | Floating tool bar and panels | Done |
+| 6 Tool screens | Sheets, tabs, start screens, results, merge with recent documents | Done |
+| 7 Themes | Light, dark, reduced transparency | Done |
+| 8 Icons and motion | Vivid tiles, sliding marks, press and success feedback | Done |
+| 9 Sizes | Small phone, large text, foldable, tablet, landscape | Done |
+| 10 Tests, corrections, build | See [UI_TEST_REPORT.md](UI_TEST_REPORT.md) | Done on emulator and development machine |
+
+Next: use on real phones (frame rate, blur, colours on a real display), then TalkBack.
+
+## First redesign, 1 January 2027
+
 After each phase the app is built, the affected screens are tested, and [SCREEN_IMPLEMENTATION_STATUS.md](SCREEN_IMPLEMENTATION_STATUS.md) and [UI_TEST_REPORT.md](UI_TEST_REPORT.md) are brought up to date.
 
 | Phase | Content |
