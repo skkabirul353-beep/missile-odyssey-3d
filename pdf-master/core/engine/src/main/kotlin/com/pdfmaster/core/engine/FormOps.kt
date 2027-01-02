@@ -66,14 +66,18 @@ internal class FormReader(private val doc: PDDocument) {
     }
 
     val acro: PDAcroForm? = run {
-        // Supplies the font and text style that some writers forget. The file itself isn't touched.
         if (doc.documentCatalog.cosObject.getDictionaryObject(COSName.ACRO_FORM) is COSDictionary) {
-            runCatching { AcroFormDefaultsProcessor(doc).process() }
             val a = doc.documentCatalog.getAcroForm(null)
-            if (a != null && (a.fields.isEmpty() || a.needAppearances)) runCatching { AcroFormOrphanWidgetsProcessor(doc).process() }
+            if (a != null && (a.fields.isEmpty() || a.needAppearances)) {
+                addDefaults()
+                runCatching { AcroFormOrphanWidgetsProcessor(doc).process() }
+            }
             a
         } else null
     }
+
+    /** Supplies the font and text style that some writers forget. Only needed for drawing, because loading the fonts takes a moment. */
+    fun addDefaults() { runCatching { AcroFormDefaultsProcessor(doc).process() } }
 
     val fields: List<PDTerminalField> by lazy {
         val out = ArrayList<PDTerminalField>()
@@ -181,6 +185,7 @@ internal class FormOps(private val context: Context, private val files: PdfFiles
                 }
                 // Without this entry every program draws the fields again on its own, or shows none at all.
                 val redraw = acro.needAppearances
+                reader.addDefaults()
                 acro.cosObject.removeItem(COSName.getPDFName("NeedAppearances"))
                 val writer = FieldWriter(doc, acro, reader, overlays, ctx.checkCancelled)
                 reader.fields.forEachIndexed { i, f ->
@@ -217,6 +222,7 @@ internal class FormOps(private val context: Context, private val files: PdfFiles
         val todo = reader.fields.filter { redraw || undrawn(it) }
         if (todo.isEmpty()) return
         val known = reader.info().fields.associateBy { it.name }
+        reader.addDefaults()
         acro.cosObject.removeItem(COSName.getPDFName("NeedAppearances"))
         val writer = FieldWriter(doc, acro, reader, overlays, checkCancelled)
         for (f in todo) {
