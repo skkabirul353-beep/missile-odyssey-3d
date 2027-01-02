@@ -5,6 +5,10 @@ Date: 2 January 2027. Audited state: commit `0b0dd91`, version 1.0.0 (version co
 This is an inventory only. No app code, screen, test or setting was changed for it. Every statement comes from the source code or from
 a run listed in [section 13](#13-testing-and-build-status), not from the older documents of this project.
 
+**This page is a snapshot from before Phase 1.** Known bugs 1 to 5 and 7 have been corrected since. One finding was wrong: section 5 says
+that no button is without effect, but “Edit details” in Document Properties did nothing. A test in Phase 1 found it, and it works now.
+The current state is in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
+
 ## How to read the statuses
 
 | Status | Used here when |
@@ -253,8 +257,8 @@ File names are links to the exact path. The full list of files is in [section 16
 
 These 52 features have status 1 by the definition above: tested on an emulator, not on a phone.
 
-**Preliminary:** the app tests of this audit are still running. Until they finish, entries marked [A] rest on the previous run of the
-same app code, see [section 13](#13-testing-and-build-status).
+The app tests of this audit ended with 33 of 34 passed. The one that failed, scansWithTheCamera, belongs to the scanner, which has
+status 2, so the list is not affected. See [section 13](#13-testing-and-build-status).
 
 * **PDF viewing:** PDF viewer (open from the app, the system picker or another app); Page rendering; Go to page; Text search in the document.
 * **Creation and conversion:** Image to PDF, one or many images; Crop an image before conversion; PDF to images; Blank PDF; ID card layout, passport and business cards.
@@ -465,8 +469,8 @@ All build and test steps were forced to run again; nothing came from the build c
 | Screen tests, ScreensTest [H] | 5 passed, 1 skipped (it only takes pictures on request) |
 | App tests on the development machine [H] | 19 passed, 15 skipped because they need an Android device |
 | **Engine tests on the emulator** [E] | 42 of 42 passed, each on the first attempt (Android 14, 2 emulators). The group with the 1000-page file took 637 s |
-| **App tests on the emulator** [A] | **Still running when this version was written.** The previous run of the same app code, recorded in [UI_TEST_REPORT.md](UI_TEST_REPORT.md), passed 34 of 34, 5 of them only when repeated |
-| Runtime problems | No crash and no “not responding” report of PDF Master in the emulators' logs up to now. Android's own services hung several times while the slow emulators started |
+| **App tests on the emulator** [A] | 33 of 34 passed. **scansWithTheCamera failed**: no photo arrived from the simulated camera within 400 s. Earlier runs needed a second attempt for it too |
+| Runtime problems | No crash and no “not responding” report of PDF Master in the emulators' logs. Android's own services hung several times while the slow emulators started |
 
 ### Not run again, or never run
 

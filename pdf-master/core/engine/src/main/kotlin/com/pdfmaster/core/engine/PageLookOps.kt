@@ -4,6 +4,7 @@ import android.content.Context
 import com.pdfmaster.core.domain.ErrorCode
 import com.pdfmaster.core.domain.JobContext
 import com.pdfmaster.core.domain.JobSpec
+import com.pdfmaster.core.domain.OverlayOps
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.cropBox
 import com.tom_roush.pdfbox.cos.COSArray
@@ -49,7 +50,7 @@ internal class PageLookOps(private val context: Context, private val files: PdfF
             doc.pages.forEachIndexed { i, page ->
                 ctx.checkCancelled()
                 drain(doc, page, state)
-                if (hasLooks(page)) notes++
+                if (hasColors(page, i)) notes++
                 ctx.progress(i + 1, doc.numberOfPages)
             }
             if (doc.version < 1.4f) doc.version = 1.4f
@@ -75,9 +76,11 @@ internal class PageLookOps(private val context: Context, private val files: PdfF
         })
     }
 
-    private fun hasLooks(page: PDPage): Boolean {
+    /** Annotations with an appearance, except those that are known to be gray. */
+    private fun hasColors(page: PDPage, index: Int): Boolean {
         val a = page.cosObject.getDictionaryObject(COSName.ANNOTS) as? COSArray ?: return false
-        return (0 until a.size()).any { (a.getObject(it) as? COSDictionary)?.getDictionaryObject(COSName.AP) != null }
+        val gray = Annotations.read(page, index).filter { k -> OverlayOps.colorOf(k.element).let { it != null && it == OverlayOps.gray(it) } }.map { it.dict }
+        return (0 until a.size()).any { i -> (a.getObject(i) as? COSDictionary)?.let { d -> d.getDictionaryObject(COSName.AP) != null && gray.none { it === d } } == true }
     }
 
     /** PDFBox finds the objects of a file whose index is lost; writing them again creates a complete, valid index. */

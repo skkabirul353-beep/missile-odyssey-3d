@@ -375,8 +375,15 @@ class AppTest : AppTestBase() {
         launch()
         openTool(Tool.SCAN)
         wait("No pages")
-        icon("Take photo")
-        wait("Done (1)", 400)
+        // When the camera doesn't answer, the app says so after 30 seconds and starts it again. A person would then try again.
+        fun seen(text: String) = ui.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        for (attempt in 1..5) {
+            icon("Take photo")
+            ui.waitUntil("a photo or a message", 200_000) { seen("Done (1)") || seen("The photo wasn’t taken") }
+            if (seen("Done (1)")) break
+            android.util.Log.w("AppTest", "The simulated camera did not answer, attempt $attempt")
+            tap("OK")
+        }
         tap("Done (1)")
         export()
         val f = result().single()

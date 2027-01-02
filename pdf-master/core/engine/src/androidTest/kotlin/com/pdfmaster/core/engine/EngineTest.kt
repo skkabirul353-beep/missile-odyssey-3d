@@ -532,6 +532,19 @@ class EngineTest {
         for (p in 0..3) assertTrue("fixed page $p: ${differ(shot(fixed, p), shot(f, p))}", differ(shot(fixed, p), shot(f, p)) < 40)
     }
 
+    @Test fun grayscaleIncludesEditableMarks() {
+        val f = one(JobSpec.Annotate(src("one.pdf"), mapOf(0 to marks), "marked", editable = true))
+        val r = run(JobSpec.Grayscale(SourceFile(f.path, "m"), "graymarks"))
+        assertTrue("nothing keeps its color: ${r.notes}", r.notes.isEmpty())
+        val g = File(r.outputs.single().path)
+        view(g) { v ->
+            val b = v.renderPage(0, 600)
+            val all = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+            assertEquals(0, all.count { maxOf(Color.red(it), Color.green(it), Color.blue(it)) - minOf(Color.red(it), Color.green(it), Color.blue(it)) > 6 })
+        }
+        assertEquals("they can still be changed", marks.size, lift(g).second.getValue(0).size)
+    }
+
     @Test fun annotationsOfOtherAppsAreHandledWithCare() {
         val file = File(root, "foreign.pdf")
         com.tom_roush.pdfbox.pdmodel.PDDocument().use { doc ->

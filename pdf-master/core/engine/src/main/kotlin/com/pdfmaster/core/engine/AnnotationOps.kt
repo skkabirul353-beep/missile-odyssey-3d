@@ -250,14 +250,7 @@ internal object Annotations {
 
     /** Entries that every annotation has. */
     fun common(d: COSDictionary, page: PDPage, e: OverlayElement, rect: PDRectangle) {
-        val color = when (e) {
-            is TextElement -> e.color
-            is InkElement -> e.color
-            is ShapeElement -> e.color
-            is MarkupElement -> e.color
-            is NoteElement -> e.color
-            is ImageElement -> Color.BLACK
-        }
+        val color = OverlayOps.colorOf(e) ?: Color.BLACK
         // The author of a changed annotation stays, also when other apps left out its name.
         val fresh = !d.containsKey(COSName.SUBTYPE)
         d.setItem(COSName.TYPE, COSName.ANNOT)

@@ -1,6 +1,8 @@
 # PDF Master: feature implementation roadmap
 
-Date: 2 January 2027. Status: **plan, waiting for approval**. No app code was changed for it.
+Date: 2 January 2027. Status: **Phase 1 built and tested on emulators; Phase 2 waits for approval.**
+The tables in section 1 describe the app before Phase 1. What changed since is in [CHANGELOG.md](CHANGELOG.md), the current state of every
+feature in [FEATURE_MATRIX.md](FEATURE_MATRIX.md).
 
 Evidence for the current state is in [PDF_MASTER_COMPLETE_FEATURE_AUDIT.md](PDF_MASTER_COMPLETE_FEATURE_AUDIT.md). This plan compares the
 app with the “Complete feature expansion and professional upgrade” request and keeps its eight phases.
@@ -116,7 +118,7 @@ touch, printing and ads in particular.
 
 ## 5. Needed from the owner
 
-- Approval of Phase 1.
+- Approval of Phase 2.
 - A try on a real phone.
 - Before release: AdMob IDs and consent form, a public address for the privacy policy, a support contact, a signing key, confirmation of the
   app ID `com.pdfmaster.docs`.

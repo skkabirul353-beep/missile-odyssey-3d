@@ -1,4 +1,4 @@
-Last updated: January 1, 2027
+Last updated: January 2, 2027
 
 # In short
 
@@ -10,13 +10,17 @@ Opening, editing, converting, scanning, compressing, protecting and recognizing 
 
 Files you create are kept in the app's private storage until you delete them. Deleted files stay in the trash for 30 days and can be removed sooner. Unfinished projects and a list of recent files are stored in the same place. Android backup is switched off for this app, so nothing of it reaches a backup account.
 
-Passwords are kept in memory only while they are needed and are never saved.
+Passwords are kept in memory only while they are needed and are never saved. Unfinished projects keep protected documents in their protected form, so they ask for the password again after the app was closed.
 
 A document leaves the app only when you share it, open it in another app or save a copy.
 
 # Permissions
 
 Camera: only for the document scanner, and only after you allow it. The app asks when you open the scanner. Without it, you can still use pictures you already have.
+
+Notifications: only if you allow it, and only to tell you that a long job is running or finished. The app asks once, while a long job is running. A notification names the tool, never your document.
+
+Foreground service: lets a long job finish after you leave the app. Nothing is sent anywhere.
 
 Internet and network state: only for advertisements and the consent form.
 

@@ -31,11 +31,18 @@ Date: 2 January 2027.
 
 * Encrypted documents need their password. Unknown passwords are never guessed.
 * Editing means adding on top and rearranging pages. Existing sentences in a PDF cannot be rewritten.
+* Annotations can be opened and changed again when they were made here, and most of those from other apps. Filled or dashed shapes,
+  comments with replies and text boxes of other apps are shown but can't be changed. They are never removed.
+* Editable text boxes are annotations: the search of the app doesn't find their text. Turning off “Can be changed later” makes them
+  searchable page text.
+* A copy of a protected document gets the same password. Where only the password to open was entered and the owner password is unknown,
+  the copy gets a random owner password, so nobody can lift its restrictions later. The original isn't affected.
+* A protected document in an unfinished project needs its password again after the app was closed.
 * Digital signatures become invalid when a document is changed, as with every editor.
 * Interactive form fields become plain page content in pages-per-sheet and booklet output.
 * Compression shrinks pictures only. Documents without large pictures hardly get smaller, and the app says so.
 * Cropping hides the cut parts; they stay inside the file. The app says so on the crop screen.
-* Grayscale puts a neutral layer over the page. The file does not get smaller, and comments and form fields keep their colors.
+* Grayscale puts a neutral layer over the page. The file does not get smaller, and form fields and the comments that can't be edited keep their colors.
 * Repair rebuilds the index of a file from what is still there. Pages whose data is gone stay lost.
 * Numbering all pages of a very long document is slow: 1000 pages took 211 to 321 seconds on the software emulator.
 

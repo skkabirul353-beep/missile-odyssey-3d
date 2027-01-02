@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Phase 1: existing features completed (2 January 2027)
+
+* **Fixed: a copy of a password-protected PDF lost its password without a word.** Every new PDF now keeps the password and the
+  restrictions, also through unfinished projects. Pictures and text files can't be protected; the app says so before saving.
+* Long jobs finish after the app was left, with a notification that can stop them. Before, Android ended them after about 10 minutes
+  and they started over.
+* Highlights, lines, shapes, text and notes are saved as real PDF annotations. Open the file again and change them, also most of those
+  made in other apps. A switch makes them a fixed part of the page. Pictures and signatures are always fixed.
+* Grayscale includes these annotations.
+* Search finds words across a line break and marks the right place on pages with empty characters.
+* Results carry the name of the tool that was used, such as “Rotate Pages” instead of “Organize Pages”.
+* Fixed: “Edit details” in Document Properties did nothing.
+* Bouncy Castle, the encryption library, updated from 1.72 to 1.87.
+* Privacy policy: notifications, foreground service and protected projects added.
+* New tests for the functions that only had code until now.
+
 ### Color themes and lighter glass (2 January 2027)
 
 * Nine color themes, each light and dark: Classic Blue, Aurora Violet, Ocean Blue, Sunset Rose, Emerald Dream, Arctic Ice,

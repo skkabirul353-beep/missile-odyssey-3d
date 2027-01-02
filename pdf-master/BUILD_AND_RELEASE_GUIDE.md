@@ -97,5 +97,7 @@ Result: `app/build/outputs/apk/release/`.
 3. Publish the privacy policy on a web page and enter its address in Play Console.
 4. Create the consent messages in AdMob under Privacy and messaging.
 5. Fill in the Data safety form. AdMob's data must be declared; see `SECURITY_AND_PRIVACY_REPORT.md`.
-6. Test the release build on real phones, at least one with Android 8 or 9 and one with the newest version.
-7. Upload to the internal test track first.
+6. Declare the foreground service type “data sync” under App content. Purpose: a PDF job that the user started finishes after the app was
+   left. Google may ask for a short video of it.
+7. Test the release build on real phones, at least one with Android 8 or 9 and one with the newest version.
+8. Upload to the internal test track first.

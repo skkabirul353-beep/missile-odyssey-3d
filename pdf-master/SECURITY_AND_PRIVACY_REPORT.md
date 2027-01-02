@@ -1,6 +1,6 @@
 # Security and privacy report
 
-Date: 1 January 2027. Based on the source code and the merged manifest of the debug build.
+Date: 2 January 2027. Based on the source code and the merged manifest of the debug build.
 
 ## What leaves the device
 
@@ -17,7 +17,9 @@ device and advertising identifiers, and interaction data. The Data safety form i
 | INTERNET, ACCESS_NETWORK_STATE | App, AdMob | Ads and consent |
 | CAMERA | App | Scanner; asked for when it is opened |
 | AD_ID, ACCESS_ADSERVICES_AD_ID / ATTRIBUTION / TOPICS | AdMob | Ads |
-| WAKE_LOCK, FOREGROUND_SERVICE | WorkManager | Long jobs |
+| WAKE_LOCK | WorkManager | Long jobs |
+| FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC | App | Long jobs finish after the app was left. Needs a declaration in Play Console |
+| POST_NOTIFICATIONS | App | Asked once, while a long job is running. Notifications name the tool, never the document |
 | DYNAMIC_RECEIVER_NOT_EXPORTED | AndroidX | Internal, signature level |
 
 No storage, photo, location, contacts or microphone permission. Files are chosen with the system picker.
@@ -34,6 +36,8 @@ No storage, photo, location, contacts or microphone permission. Files are chosen
 | Files from other apps | Only `content://` links are accepted, so another app cannot point PDF Master at its own private files |
 | Broken or hostile PDFs | Parsed only by PDFium and PDFBox inside the app's sandbox. No external commands. PDF JavaScript never runs |
 | Passwords | In memory only, never written to disk or logs |
+| Copies of protected documents | Every PDF made from a protected document is encrypted again with the same password and restrictions. If the password is no longer known, the job fails instead of writing an open copy. Pictures and text files can't be protected, and the app says so before saving |
+| Unfinished projects | Keep protected documents in their protected form. Decrypted working copies lie in the private cache and are removed at the next start |
 | Unknown passwords | Never guessed or bypassed |
 | Encryption | AES-256. Every protected file is reopened to check that it needs the password and that the restrictions are present |
 | Restrictions | Documents that forbid an action need the owner password for it |

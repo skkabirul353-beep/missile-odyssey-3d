@@ -128,7 +128,11 @@ class EngineProcessor(private val context: Context, private val languages: OcrLa
             is JobSpec.Crop -> pdf { looks.crop(spec, it, ctx) }
             is JobSpec.Grayscale -> {
                 val f = target()
-                val (n, notes) = looks.grayscale(spec, f, ctx)
+                // The neutral layer lies on the page, below the annotations, so those need gray colours of their own.
+                val marked = File(ctx.tempDir, "gray.pdf")
+                val quiet = JobContext(ctx.outputDir, File(ctx.tempDir, "marks"), ctx.checkpointDir, null, ctx.checkCancelled)
+                val input = if (stamper.grayAnnotations(spec.source, marked, quiet)) spec.copy(source = SourceFile(marked.path, spec.source.name)) else spec
+                val (n, notes) = looks.grayscale(input, f, ctx)
                 JobResult(listOf(validated(f, n)), notes, inputBytes(spec), spec.source.path)
             }
             is JobSpec.Repair -> {

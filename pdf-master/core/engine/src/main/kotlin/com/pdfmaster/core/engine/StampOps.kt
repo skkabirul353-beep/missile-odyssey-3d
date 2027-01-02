@@ -10,11 +10,13 @@ import com.pdfmaster.core.domain.JobContext
 import com.pdfmaster.core.domain.JobSpec
 import com.pdfmaster.core.domain.NoteElement
 import com.pdfmaster.core.domain.OverlayElement
+import com.pdfmaster.core.domain.OverlayOps
 import com.pdfmaster.core.domain.PageNumberSettings
 import com.pdfmaster.core.domain.PageTransform
 import com.pdfmaster.core.domain.PdfMasterException
 import com.pdfmaster.core.domain.RectPt
 import com.pdfmaster.core.domain.SizePt
+import com.pdfmaster.core.domain.SourceFile
 import com.pdfmaster.core.domain.StampText
 import com.pdfmaster.core.domain.TextElement
 import com.pdfmaster.core.domain.WatermarkSettings
@@ -147,6 +149,21 @@ internal class Stamper(private val context: Context, private val files: PdfFiles
             }
             pages.size
         }
+
+    /** Takes the colour out of the annotations the editor can describe. Returns false, and writes nothing, when there are none. */
+    fun grayAnnotations(source: SourceFile, target: File, ctx: JobContext): Boolean {
+        var changed = false
+        val overlays = files.openForEditing(File(source.path), ctx.tempDir).use { doc ->
+            doc.pages.mapIndexed { p, page ->
+                p to Annotations.read(page, p).map { k ->
+                    val c = OverlayOps.colorOf(k.element)
+                    if (c == null || c == OverlayOps.gray(c)) k.element else OverlayOps.withColor(k.element, OverlayOps.gray(c)).also { changed = true }
+                }
+            }.toMap()
+        }
+        if (changed) annotate(JobSpec.Annotate(source, overlays, "", editable = true, lifted = true), target, ctx)
+        return changed
+    }
 
     /** What has to happen on one page. Annotations that were not changed are not touched. */
     private class PageWork(val page: PDPage, known: List<Annotations.Known>, elements: List<OverlayElement>, editable: Boolean) {

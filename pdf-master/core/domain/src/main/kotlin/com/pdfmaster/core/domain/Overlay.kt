@@ -118,6 +118,31 @@ object OverlayOps {
         else -> 0f
     }
 
+    /** Pictures have no colour of their own. */
+    fun colorOf(e: OverlayElement): Int? = when (e) {
+        is TextElement -> e.color
+        is InkElement -> e.color
+        is ShapeElement -> e.color
+        is MarkupElement -> e.color
+        is NoteElement -> e.color
+        is ImageElement -> null
+    }
+
+    fun withColor(e: OverlayElement, color: Int): OverlayElement = when (e) {
+        is TextElement -> e.copy(color = color)
+        is InkElement -> e.copy(color = color)
+        is ShapeElement -> e.copy(color = color)
+        is MarkupElement -> e.copy(color = color)
+        is NoteElement -> e.copy(color = color)
+        is ImageElement -> e
+    }
+
+    /** The same brightness without the colour. Opacity stays. */
+    fun gray(color: Int): Int {
+        val v = (0.30f * ((color shr 16) and 0xFF) + 0.59f * ((color shr 8) and 0xFF) + 0.11f * (color and 0xFF) + 0.5f).toInt().coerceIn(0, 255)
+        return (color and 0xFF000000.toInt()) or (v shl 16) or (v shl 8) or v
+    }
+
     private fun bounds(p: List<PointPt>) = RectPt(p.minOf { it.x }, p.minOf { it.y }, p.maxOf { it.x }, p.maxOf { it.y })
 
     fun translate(e: OverlayElement, dx: Float, dy: Float): OverlayElement = when (e) {

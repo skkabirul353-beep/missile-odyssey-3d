@@ -28,6 +28,22 @@ Screen → ViewModel → JobSpec (serializable) → JobQueue → Room → JobWor
 * Progress is counted from finished pages. Cancelling removes partial output.
 * OCR stores every finished page, so a continued job does not start over.
 * Passwords stay in memory. After the process ends, a job that needs one asks again.
+* Results made from protected documents are encrypted again before they reach the library. Several sources: the password of the first
+  protected one, and only what all of them allow. If that is impossible, the job fails and no open copy is left.
+* A job that runs longer than 5 seconds becomes foreground work with a notification, which Android doesn't stop after 10 minutes.
+  A stop after a long run without a saved intermediate state counts as an attempt, so nothing repeats without end.
+* Projects keep protected documents in their protected form and ask for the password after a restart.
+
+## Annotations
+
+`AnnotationOps.kt` translates between the editor's elements and standard PDF annotations: Highlight, Underline, StrikeOut, Ink, Square,
+Circle, Line, FreeText and Text. Each gets its own drawn appearance, so other viewers show it the same way.
+
+* Opening a file reads the annotations that an element can describe completely. The editor shows a temporary copy without them below
+  the editable elements. Others (filled shapes, replies, dashed lines, texts of other apps) stay in the file untouched.
+* Saving compares with a fresh reading of the source: unchanged annotations are not written again, changed ones keep their author and
+  remark, and missing ones are deleted.
+* Signatures and pictures are always drawn into the page. A switch does the same for everything else.
 
 ## Storage
 
@@ -38,7 +54,7 @@ Screen → ViewModel → JobSpec (serializable) → JobQueue → Room → JobWor
 | Results | App-private `files/library`; copies to other places go through the system file picker |
 | Optional OCR languages | App-private storage |
 
-No storage permission is used. Permissions: camera (scanner only) and network (advertisements only). Android backup is off.
+No storage permission is used. Permissions: camera (scanner only), notifications and foreground service (long jobs) and network (advertisements only). Android backup is off.
 
 ## Engines
 

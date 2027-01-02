@@ -12,7 +12,7 @@ code and no paid SDK. All license texts ship with the app under Settings, Open-s
 | PDFium (through PdfiumAndroidKt 2.0.3) | BSD 3-Clause, Apache 2.0 | Keep notices |
 | FreeType, ICU, Little CMS, OpenJPEG, libjpeg-turbo, libpng, zlib, AGG (inside PDFium) | Permissive | Keep notices |
 | PDFBox for Android 2.0.27.0 | Apache 2.0 | Keep license and NOTICE |
-| Bouncy Castle | MIT style | Keep notice |
+| Bouncy Castle 1.87 | MIT style | Keep notice |
 | Tesseract 5 (Tesseract4Android), English model `tessdata_fast` | Apache 2.0 | Keep license |
 | Leptonica | BSD 2-Clause | Keep notice |
 | AndroidX, Compose, CameraX, Room, WorkManager | Apache 2.0 | Keep license |
@@ -21,7 +21,8 @@ code and no paid SDK. All license texts ship with the app under Settings, Open-s
 | Manrope, Liberation Sans | SIL Open Font License 1.1 | Keep license; the fonts are not sold on their own |
 | Google Mobile Ads SDK with its helper libraries (Play services, measurement, `com.google.android.play:hsdp`), UMP | Google's terms (proprietary) | Follow the AdMob policies |
 
-The glyphless font for searchable PDFs, the app icon and the signature tools are original work of this project.
+The glyphless font for searchable PDFs is `pdf.ttf` of the Tesseract project (Apache 2.0, covered by its license text in the app). An
+earlier version of this page called it original work, which was wrong. The app icon and the signature tools are original work.
 
 Only for tests, not part of the app: Robolectric 4.18.1 (MIT), JUnit 4 (EPL 1.0), AndroidX Test (Apache 2.0). The screen tests on the
 development machine draw pages with the command line tools of Poppler; nothing of it is in the project or the app.
